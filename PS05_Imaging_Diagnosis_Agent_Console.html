@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PS-05 · Autonomous Medical Imaging Diagnosis — Build Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Archivo:wght@400;500;600&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --bg:#0a0c0d;            /* diagnostic viewer black */
+  --bg-2:#101315;          /* panel */
+  --bg-3:#161a1d;          /* raised panel */
+  --line:#23292c;          /* hairline */
+  --line-2:#2e363a;
+  --ink:#e8ecec;           /* primary text */
+  --ink-2:#9aa4a6;         /* secondary */
+  --ink-3:#5f696c;         /* muted / captions */
+  --signal:#c6f24e;        /* clinical detection lime */
+  --signal-dim:#8fae3a;
+  --amber:#f2b134;         /* caution / HITL */
+  --scan:#4ec9d9;          /* scanline cyan */
+  --rose:#e2687a;          /* false-negative risk red */
+  --radius:3px;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --sans:'Archivo',system-ui,sans-serif;
+  --cond:'Archivo Narrow','Archivo',sans-serif;
+  --maxw:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:44px 44px;background-position:center top;
+  background-attachment:fixed;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 80% at 50% -10%,rgba(198,242,78,.05),transparent 60%),
+             radial-gradient(100% 60% at 50% 120%,rgba(78,201,217,.04),transparent 60%),
+             linear-gradient(180deg,rgba(10,12,13,.72),rgba(10,12,13,.94));
+}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px;position:relative;z-index:1}
+a{color:var(--signal);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.01em}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--signal-dim)}
+::selection{background:var(--signal);color:#0a0c0d}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+
+/* ============ TOP BAR ============ */
+.topbar{position:sticky;top:0;z-index:50;backdrop-filter:blur(9px);
+  background:rgba(10,12,13,.82);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:20px;height:54px}
+.brand{font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.brand b{color:var(--signal)}
+.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--signal);
+  margin-right:8px;box-shadow:0 0 0 0 rgba(198,242,78,.6);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(198,242,78,.5)}70%{box-shadow:0 0 0 7px rgba(198,242,78,0)}100%{box-shadow:0 0 0 0 rgba(198,242,78,0)}}
+.topnav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
+.topnav a{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);padding:6px 10px;border-radius:var(--radius)}
+.topnav a:hover{color:var(--ink);background:var(--bg-3);text-decoration:none}
+@media(max-width:860px){.topnav{display:none}}
+
+/* ============ HERO ============ */
+.hero{padding:88px 0 60px;position:relative;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:36px}}
+.hero .tag{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--line-2);border-radius:100px;padding:6px 14px;margin-bottom:26px}
+.hero h1{font-family:var(--cond);font-weight:700;font-size:clamp(38px,6.4vw,74px);line-height:.98;
+  letter-spacing:-.02em;text-transform:uppercase}
+.hero h1 .lo{color:var(--ink-3)}
+.hero h1 .hi{color:var(--signal)}
+.hero .sub{margin-top:22px;max-width:46ch;color:var(--ink-2);font-size:16px}
+.hero .sub b{color:var(--ink)}
+.hero-cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
+.btn{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  padding:11px 18px;border-radius:var(--radius);border:1px solid var(--line-2);color:var(--ink);
+  background:var(--bg-3);transition:.16s}
+.btn:hover{border-color:var(--signal);color:var(--signal);text-decoration:none;transform:translateY(-1px)}
+.btn.primary{background:var(--signal);color:#0a0c0d;border-color:var(--signal);font-weight:600}
+.btn.primary:hover{color:#0a0c0d;filter:brightness(1.08)}
+
+/* radiograph plate signature */
+.plate{position:relative;aspect-ratio:1/1.05;border:1px solid var(--line-2);border-radius:6px;
+  background:
+    radial-gradient(60% 70% at 50% 42%,#20262a 0%,#12171a 55%,#0b0e10 100%);
+  overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 0 60px rgba(0,0,0,.6)}
+.plate .ribs{position:absolute;inset:0;opacity:.5;
+  background:repeating-radial-gradient(50% 46% at 50% 40%,transparent 0 15px,rgba(160,180,190,.06) 15px 17px)}
+.plate .lungL,.plate .lungR{position:absolute;top:30%;width:26%;height:44%;
+  background:radial-gradient(closest-side,rgba(180,200,210,.14),transparent);border-radius:50% 50% 45% 45%}
+.plate .lungL{left:19%}.plate .lungR{right:19%}
+.plate .bbox{position:absolute;left:56%;top:52%;width:22%;height:19%;
+  border:1.5px solid var(--signal);border-radius:2px;box-shadow:0 0 18px rgba(198,242,78,.35)}
+.plate .bbox::before{content:"opacity · 0.94";position:absolute;top:-19px;left:0;font-family:var(--mono);
+  font-size:9.5px;letter-spacing:.05em;color:var(--signal);background:rgba(10,12,13,.7);padding:1px 4px;border-radius:2px}
+.plate .heat{position:absolute;left:56%;top:52%;width:22%;height:19%;border-radius:40%;
+  background:radial-gradient(closest-side,rgba(226,104,122,.5),rgba(242,177,52,.25),transparent);
+  filter:blur(6px);mix-blend-mode:screen}
+.plate .scanline{position:absolute;left:0;right:0;height:2px;top:0;
+  background:linear-gradient(90deg,transparent,var(--scan),transparent);opacity:.7;
+  animation:scan 4.6s linear infinite}
+@keyframes scan{0%{top:-2%}100%{top:102%}}
+.plate .hud{position:absolute;font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--ink-3)}
+.plate .hud.tl{top:10px;left:12px}.plate .hud.tr{top:10px;right:12px;text-align:right}
+.plate .hud.bl{bottom:10px;left:12px}.plate .hud.br{bottom:10px;right:12px;text-align:right;color:var(--signal-dim)}
+.plate .corner{position:absolute;width:14px;height:14px;border:1px solid var(--line-2)}
+.plate .corner.a{top:8px;left:8px;border-right:0;border-bottom:0}
+.plate .corner.b{top:8px;right:8px;border-left:0;border-bottom:0}
+.plate .corner.c{bottom:8px;left:8px;border-right:0;border-top:0}
+.plate .corner.d{bottom:8px;right:8px;border-left:0;border-top:0}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:64px;
+  border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--bg-2)}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{padding:22px 20px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+@media(max-width:720px){.stat:nth-child(2){border-right:0}.stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--line)}}
+.stat .n{font-family:var(--cond);font-weight:700;font-size:34px;color:var(--signal);line-height:1}
+.stat .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-top:8px}
+
+/* ============ SECTION SHELL ============ */
+section{padding:76px 0;position:relative}
+.sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.sec-num{font-family:var(--mono);font-size:12px;color:var(--signal-dim);letter-spacing:.1em}
+.sec-head h2{font-family:var(--cond);font-weight:700;font-size:clamp(26px,3.6vw,40px);text-transform:uppercase;letter-spacing:-.01em}
+.sec-lead{max-width:70ch;color:var(--ink-2);margin:0 0 38px;font-size:15.5px}
+.divider{height:1px;background:linear-gradient(90deg,var(--line-2),transparent);margin:0 0 40px}
+
+/* ============ APPROACH / THINKING ============ */
+.think{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.think{grid-template-columns:1fr}}
+.think .card{background:var(--bg-2);border:1px solid var(--line);border-radius:6px;padding:24px 22px;position:relative}
+.think .card .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--scan)}
+.think .card h3{font-family:var(--cond);font-weight:700;font-size:21px;margin:12px 0 10px;text-transform:uppercase;letter-spacing:-.005em}
+.think .card p{color:var(--ink-2);font-size:14px;margin:0}
+.think .card .q{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line-2);font-size:13px;color:var(--ink-3);font-style:italic}
+
+/* ============ ARCHITECTURE ============ */
+.arch{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);overflow:hidden}
+.arch-lane{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid var(--line)}
+.arch-lane:last-child{border-bottom:0}
+@media(max-width:760px){.arch-lane{grid-template-columns:1fr}}
+.lane-label{padding:18px 18px;border-right:1px solid var(--line);background:var(--bg-3);
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);
+  display:flex;flex-direction:column;justify-content:center;gap:4px}
+@media(max-width:760px){.lane-label{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:10px}}
+.lane-label .lx{color:var(--signal-dim);font-size:9px}
+.lane-nodes{padding:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.node{flex:1 1 160px;min-width:150px;background:var(--bg);border:1px solid var(--line-2);border-radius:5px;
+  padding:13px 14px;transition:.16s;position:relative}
+.node:hover{border-color:var(--signal);transform:translateY(-2px)}
+.node .nid{position:absolute;top:-8px;left:12px;font-family:var(--mono);font-size:9px;background:var(--bg-2);
+  border:1px solid var(--line-2);border-radius:100px;padding:1px 7px;color:var(--signal-dim)}
+.node h4{font-size:13.5px;margin:6px 0 5px;font-family:var(--sans);font-weight:600}
+.node p{font-size:12px;color:var(--ink-3);margin:0;line-height:1.5}
+.node .tag2{display:inline-block;margin-top:8px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;
+  color:var(--scan);border:1px solid var(--line-2);border-radius:100px;padding:1px 7px}
+.node.hitl{border-color:rgba(242,177,52,.4)}.node.hitl:hover{border-color:var(--amber)}
+.node.hitl .nid,.node.hitl .tag2{color:var(--amber)}
+.node.verify{border-color:rgba(78,201,217,.35)}
+.flow-note{padding:14px 18px;background:var(--bg-3);border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.03em}
+.flow-note b{color:var(--signal)}
+
+/* ============ AGENT TABLE ============ */
+.agents{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:760px){.agents{grid-template-columns:1fr}}
+.agent{border:1px solid var(--line);border-radius:6px;background:var(--bg-2);padding:20px 20px}
+.agent .top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.agent .glyph{width:34px;height:34px;border-radius:6px;display:grid;place-items:center;
+  border:1px solid var(--line-2);font-family:var(--mono);font-size:14px;color:var(--signal);background:var(--bg)}
+.agent h3{font-size:16px;font-family:var(--sans);font-weight:600}
+.agent .role{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.agent p{font-size:13.5px;color:var(--ink-2);margin:0 0 12px}
+.agent .io{display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--ink-3);flex-wrap:wrap}
+.agent .io span b{color:var(--scan);font-weight:500}
+.agent .pattern{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line-2);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--signal-dim)}
+
+/* ============ PATTERNS ============ */
+.patterns{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:760px){.patterns{grid-template-columns:1fr}}
+.pat{border:1px solid var(--line);border-left:2px solid var(--signal-dim);border-radius:0 6px 6px 0;
+  background:var(--bg-2);padding:18px 20px}
+.pat h4{font-size:15px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pat h4 .use{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--amber);text-transform:uppercase}
+.pat p{font-size:13px;color:var(--ink-2);margin:8px 0 0}
+.pat .where{margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.pat .where b{color:var(--signal)}
+
+/* ============ ECOSYSTEM / STACK ============ */
+.stack{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:820px){.stack{grid-template-columns:1fr}}
+.layer{border:1px solid var(--line);border-radius:6px;background:var(--bg-2);overflow:hidden}
+.layer .lh{padding:14px 18px;border-bottom:1px solid var(--line);background:var(--bg-3);
+  display:flex;justify-content:space-between;align-items:center}
+.layer .lh h3{font-family:var(--cond);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.02em}
+.layer .lh .b{font-family:var(--mono);font-size:9px;color:var(--signal-dim);letter-spacing:.1em}
+.layer ul{list-style:none;margin:0;padding:12px 18px}
+.layer li{font-size:13px;color:var(--ink-2);padding:7px 0;border-bottom:1px dashed var(--line);
+  display:flex;justify-content:space-between;gap:12px}
+.layer li:last-child{border-bottom:0}
+.layer li b{color:var(--ink);font-weight:500}
+.layer li .why{font-family:var(--mono);font-size:10px;color:var(--ink-3);text-align:right;flex-shrink:0;max-width:48%}
+
+/* ============ PHASES ============ */
+.phases{position:relative;padding-left:20px}
+.phases::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;
+  background:linear-gradient(var(--signal),var(--scan),var(--line))}
+.phase{position:relative;margin-bottom:16px;background:var(--bg-2);border:1px solid var(--line);
+  border-radius:8px;overflow:hidden}
+.phase::before{content:"";position:absolute;left:-24px;top:26px;width:10px;height:10px;border-radius:50%;
+  background:var(--signal);box-shadow:0 0 0 4px var(--bg),0 0 12px rgba(198,242,78,.5)}
+.phase-head{padding:20px 22px;display:flex;justify-content:space-between;align-items:flex-start;
+  gap:16px;cursor:pointer;user-select:none}
+.phase-head:hover{background:var(--bg-3)}
+.phase-head .l .p{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--signal-dim)}
+.phase-head .l h3{font-family:var(--cond);font-weight:700;font-size:22px;text-transform:uppercase;margin-top:5px;letter-spacing:-.005em}
+.phase-head .l .goal{font-size:13.5px;color:var(--ink-2);margin-top:6px;max-width:60ch}
+.phase-head .r{text-align:right;flex-shrink:0}
+.phase-head .r .win{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--scan);text-transform:uppercase}
+.phase-head .chev{margin-left:14px;color:var(--ink-3);font-family:var(--mono);font-size:18px;transition:.2s}
+.phase.open .chev{transform:rotate(90deg);color:var(--signal)}
+.phase-body{max-height:0;overflow:hidden;transition:max-height .38s ease}
+.phase.open .phase-body{max-height:1400px}
+.phase-inner{padding:0 22px 22px;border-top:1px solid var(--line)}
+.phase-inner .grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+@media(max-width:720px){.phase-inner .grid2{grid-template-columns:1fr;gap:16px}}
+.tasklist{list-style:none;margin:0;padding:0}
+.tasklist li{position:relative;padding:6px 0 6px 24px;font-size:13.5px;color:var(--ink-2)}
+.tasklist li::before{content:"›";position:absolute;left:4px;top:6px;color:var(--signal);font-family:var(--mono)}
+.mini-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.03em;color:var(--ink-2);
+  border:1px solid var(--line-2);border-radius:100px;padding:3px 10px;background:var(--bg)}
+.chip.g{color:var(--signal);border-color:var(--signal-dim)}
+.deliver{margin-top:16px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:5px;
+  font-size:13px;color:var(--ink-2)}
+.deliver b{color:var(--signal);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:6px}
+
+/* ============ EVAL MATRIX ============ */
+.evalwrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg-2)}
+table.eval{width:100%;border-collapse:collapse;font-size:13px}
+table.eval th,table.eval td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+table.eval th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);background:var(--bg-3);position:sticky;top:54px}
+table.eval td{color:var(--ink-2);vertical-align:top}
+table.eval td b{color:var(--ink);font-weight:500}
+table.eval tr:last-child td{border-bottom:0}
+table.eval .layer-c{font-family:var(--mono);font-size:11px;color:var(--signal);white-space:nowrap}
+table.eval .metric{font-family:var(--mono);font-size:11.5px;color:var(--scan)}
+table.eval .gate{font-family:var(--mono);font-size:11px;color:var(--amber);white-space:nowrap}
+.evalscroll{overflow-x:auto}
+@media(max-width:760px){table.eval{min-width:640px}}
+
+/* ============ REPOS ============ */
+.repos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:760px){.repos{grid-template-columns:1fr}}
+.repo{border:1px solid var(--line);border-radius:6px;background:var(--bg-2);padding:18px 20px;transition:.16s}
+.repo:hover{border-color:var(--line-2);background:var(--bg-3)}
+.repo .rt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.repo .rt h4{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--ink)}
+.repo .rt .cat{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--signal-dim);border:1px solid var(--line-2);border-radius:100px;padding:2px 8px;flex-shrink:0}
+.repo p{font-size:13px;color:var(--ink-2);margin:0 0 10px}
+.repo .use{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.repo .use b{color:var(--scan)}
+
+/* ============ RELIABILITY ============ */
+.rel{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:900px){.rel{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.rel{grid-template-columns:1fr}}
+.pillar{border:1px solid var(--line);border-radius:6px;background:var(--bg-2);padding:20px}
+.pillar .pn{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--signal-dim)}
+.pillar h3{font-family:var(--cond);font-weight:700;font-size:19px;text-transform:uppercase;margin:8px 0 10px}
+.pillar ul{margin:0;padding-left:16px}
+.pillar li{font-size:12.5px;color:var(--ink-2);margin:5px 0}
+
+/* ============ FOOTER ============ */
+footer{border-top:1px solid var(--line);padding:44px 0 60px;margin-top:40px}
+.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.foot .fnote{font-family:var(--mono);font-size:11px;color:var(--ink-3);max-width:52ch;line-height:1.7}
+.foot .fnote b{color:var(--ink-2)}
+.foot .disc{font-size:11px;color:var(--ink-3);max-width:38ch;border-left:1px solid var(--line);padding-left:16px}
+.gpubadge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;
+  border:1px solid var(--line-2);border-radius:100px;padding:5px 12px;color:var(--ink-2);margin-top:12px}
+.gpubadge .d{width:6px;height:6px;border-radius:50%;background:var(--signal)}
+
+.callout{border:1px solid var(--line-2);border-left:2px solid var(--amber);background:var(--bg-2);
+  border-radius:0 6px 6px 0;padding:16px 20px;margin:22px 0;font-size:13.5px;color:var(--ink-2)}
+.callout b{color:var(--amber);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:6px}
+
+/* ============ BLUEPRINT (LAYER-BY-LAYER) ============ */
+.bp-legend{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 26px}
+.bp-legend .lg{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.bp-legend .sw{width:11px;height:11px;border-radius:3px;border:1px solid rgba(255,255,255,.15)}
+.sw.perc{background:#2b6cb0}.sw.agent{background:#c08a2e}.sw.rag{background:#2f855a}
+.sw.verify{background:#7c5cbf}.sw.human{background:#5a6470}.sw.report{background:#2f6b3f}.sw.input{background:#3a4247}
+
+/* the swimlane map */
+.swim{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);overflow:hidden;margin-bottom:14px}
+.swim-row{display:grid;grid-template-columns:132px 1fr;border-bottom:1px solid var(--line)}
+.swim-row:last-child{border-bottom:0}
+@media(max-width:800px){.swim-row{grid-template-columns:1fr}}
+.swim-lbl{padding:16px 16px;border-right:1px solid var(--line);background:var(--bg-3);
+  display:flex;flex-direction:column;justify-content:center;gap:5px}
+@media(max-width:800px){.swim-lbl{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:10px}}
+.swim-lbl .t{font-family:var(--cond);font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.01em;line-height:1.05}
+.swim-lbl .s{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--signal-dim)}
+.swim-cells{padding:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:stretch}
+.cell{flex:1 1 190px;min-width:170px;border-radius:6px;padding:14px 15px;position:relative;
+  border:1px solid;background:var(--bg);transition:.16s}
+.cell:hover{transform:translateY(-2px)}
+.cell{padding-top:18px}
+.cell .cid{position:absolute;top:-10px;left:13px;width:22px;height:22px;border-radius:50%;
+  display:grid;place-items:center;font-family:var(--mono);font-size:10px;font-weight:600;color:#0a0c0d;
+  box-shadow:0 0 0 3px var(--bg-2)}
+.cell h4{font-size:13.5px;margin:2px 0 6px;font-family:var(--sans);font-weight:600;color:var(--ink)}
+.cell .sub{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:var(--ink-3);margin-bottom:8px}
+.cell ul{list-style:none;margin:0;padding:0}
+.cell li{font-size:11.5px;color:var(--ink-2);padding:2px 0 2px 12px;position:relative;line-height:1.45}
+.cell li::before{content:"·";position:absolute;left:2px;color:currentColor;opacity:.6}
+/* per-type accents */
+.cell.perc{border-color:rgba(43,108,176,.5)}.cell.perc .cid{background:#4a90d9}.cell.perc:hover{border-color:#4a90d9}
+.cell.agent{border-color:rgba(192,138,46,.5)}.cell.agent .cid{background:#e0a53e}.cell.agent:hover{border-color:#e0a53e}
+.cell.rag{border-color:rgba(47,133,90,.5)}.cell.rag .cid{background:#3aa76d}.cell.rag:hover{border-color:#3aa76d}
+.cell.verify{border-color:rgba(124,92,191,.55)}.cell.verify .cid{background:#9a7ad9}.cell.verify:hover{border-color:#9a7ad9}
+.cell.human{border-color:rgba(90,100,112,.6)}.cell.human .cid{background:#8a94a0}.cell.human:hover{border-color:#a0aab5}
+.cell.report{border-color:rgba(47,107,63,.6)}.cell.report .cid{background:#4a9d5f}.cell.report:hover{border-color:#4a9d5f}
+.cell.input{border-color:rgba(90,100,105,.5)}.cell.input .cid{background:#6a7478}.cell.input:hover{border-color:#8a9498}
+.cell .flowtag{margin-top:9px;font-family:var(--mono);font-size:9px;letter-spacing:.05em;color:var(--ink-3)}
+.cell .flowtag b{color:var(--scan)}
+
+/* deep-dive layer cards */
+.layerdeep{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);margin-bottom:14px;overflow:hidden}
+.ld-head{padding:18px 22px;display:flex;align-items:center;gap:16px;cursor:pointer;user-select:none;border-left:3px solid}
+.ld-head:hover{background:var(--bg-3)}
+.ld-head.perc{border-color:#4a90d9}.ld-head.agent{border-color:#e0a53e}.ld-head.rag{border-color:#3aa76d}
+.ld-head.verify{border-color:#9a7ad9}.ld-head.human{border-color:#8a94a0}.ld-head.report{border-color:#4a9d5f}.ld-head.input{border-color:#6a7478}
+.ld-badge{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;
+  font-family:var(--mono);font-size:12px;font-weight:600;color:#0a0c0d}
+.ld-head.perc .ld-badge{background:#4a90d9}.ld-head.agent .ld-badge{background:#e0a53e}.ld-head.rag .ld-badge{background:#3aa76d}
+.ld-head.verify .ld-badge{background:#9a7ad9}.ld-head.human .ld-badge{background:#8a94a0}.ld-head.report .ld-badge{background:#4a9d5f}.ld-head.input .ld-badge{background:#6a7478}
+.ld-head .tt{flex:1}
+.ld-head .tt .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.ld-head .tt h3{font-family:var(--cond);font-weight:700;font-size:21px;text-transform:uppercase;margin-top:3px;letter-spacing:-.005em}
+.ld-head .chev{color:var(--ink-3);font-family:var(--mono);font-size:18px;transition:.2s}
+.layerdeep.open .chev{transform:rotate(90deg);color:var(--signal)}
+.ld-body{max-height:0;overflow:hidden;transition:max-height .4s ease}
+.layerdeep.open .ld-body{max-height:2200px}
+.ld-inner{padding:4px 22px 22px;border-top:1px solid var(--line)}
+.ld-lead{color:var(--ink-2);font-size:14px;margin:16px 0 18px;max-width:76ch}
+.comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.comp{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:14px 15px}
+.comp .ch{font-family:var(--mono);font-size:11px;letter-spacing:.03em;color:var(--signal);margin-bottom:6px;font-weight:500}
+.comp p{font-size:12px;color:var(--ink-3);margin:0 0 8px;line-height:1.5}
+.comp .io2{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);line-height:1.7}
+.comp .io2 b{color:var(--scan);font-weight:500}
+.pipe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 4px;
+  font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.pipe .step{border:1px solid var(--line-2);border-radius:100px;padding:4px 11px;background:var(--bg)}
+.pipe .step.hot{border-color:var(--signal-dim);color:var(--signal)}
+.pipe .ar{color:var(--ink-3)}
+.ld-meta{display:flex;gap:24px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-2)}
+.ld-meta .m{font-size:12px;color:var(--ink-3)}
+.ld-meta .m .mh{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);display:block;margin-bottom:5px}
+.ld-meta .m .chiprow{margin-top:0}
+
+/* ============ PAGE SWITCHER ============ */
+.pagetabs{display:flex;gap:4px;margin-right:18px}
+.pagetab{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-3);padding:7px 13px;border-radius:var(--radius);border:1px solid transparent;cursor:pointer;
+  background:none;transition:.14s}
+.pagetab:hover{color:var(--ink)}
+.pagetab.active{color:#0a0c0d;background:var(--signal);border-color:var(--signal);font-weight:600}
+@media(max-width:860px){.pagetabs{margin-right:0}.pagetab{padding:6px 9px;font-size:10px}}
+.page{display:none}
+.page.active{display:block;animation:fade .3s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* hide anchor nav on non-console pages via body flag */
+body[data-page="brief"] .topnav,body[data-page="roadmap"] .topnav{display:none}
+
+/* ============ GENERIC PAGE HERO ============ */
+.phero{padding:72px 0 40px}
+.phero .tag{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--line-2);border-radius:100px;padding:6px 14px;margin-bottom:24px}
+.phero h1{font-family:var(--cond);font-weight:700;font-size:clamp(34px,5.4vw,60px);line-height:1;
+  letter-spacing:-.02em;text-transform:uppercase}
+.phero h1 .hi{color:var(--signal)}
+.phero .sub{margin-top:20px;max-width:64ch;color:var(--ink-2);font-size:16px}
+.phero .sub b{color:var(--ink)}
+
+/* ============ PROJECT BRIEF ============ */
+.brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){.brief-grid{grid-template-columns:1fr}}
+.brief-card{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);padding:24px}
+.brief-card .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--scan)}
+.brief-card h3{font-family:var(--cond);font-weight:700;font-size:22px;text-transform:uppercase;margin:10px 0 12px;letter-spacing:-.005em}
+.brief-card p{color:var(--ink-2);font-size:14px;margin:0 0 10px}
+.brief-card ul{margin:0;padding-left:18px}
+.brief-card li{color:var(--ink-2);font-size:13.5px;margin:6px 0}
+.brief-card li b{color:var(--ink)}
+.problem-band{border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:0 8px 8px 0;
+  background:linear-gradient(90deg,rgba(198,242,78,.04),transparent);padding:26px 28px;margin-bottom:32px}
+.problem-band h3{font-family:var(--cond);font-weight:700;font-size:24px;text-transform:uppercase;margin-bottom:10px}
+.problem-band p{color:var(--ink-2);font-size:15px;margin:0;max-width:78ch}
+.io-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:0;align-items:stretch;
+  border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg-2);margin-top:4px}
+@media(max-width:800px){.io-flow{grid-template-columns:1fr}}
+.io-col{padding:20px 22px;border-right:1px solid var(--line)}
+.io-col:last-child{border-right:0}
+@media(max-width:800px){.io-col{border-right:0;border-bottom:1px solid var(--line)}.io-arrow{display:none!important}}
+.io-col .h{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--signal-dim);margin-bottom:12px}
+.io-col ul{list-style:none;margin:0;padding:0}
+.io-col li{font-size:13px;color:var(--ink-2);padding:5px 0 5px 14px;position:relative}
+.io-col li::before{content:"›";position:absolute;left:0;color:var(--signal);font-family:var(--mono)}
+.io-arrow{display:flex;align-items:center;justify-content:center;padding:0 6px;color:var(--ink-3);font-family:var(--mono);font-size:20px;background:var(--bg-3)}
+.scope-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+@media(max-width:700px){.scope-cols{grid-template-columns:1fr}}
+.scope{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);padding:22px 24px}
+.scope.core{border-top:2px solid var(--signal)}
+.scope.ext{border-top:2px solid var(--scan)}
+.scope h4{font-family:var(--cond);font-weight:700;font-size:18px;text-transform:uppercase;margin-bottom:12px}
+.scope h4 .t{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-3);display:block;margin-top:3px}
+.scope ul{margin:0;padding-left:16px}
+.scope li{font-size:13px;color:var(--ink-2);margin:7px 0}
+.metric-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px}
+@media(max-width:700px){.metric-strip{grid-template-columns:1fr}}
+.mcard{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);padding:20px 22px}
+.mcard .mh{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--signal-dim);margin-bottom:10px}
+.mcard .row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.mcard .row:last-child{border-bottom:0}
+.mcard .row b{color:var(--ink);font-weight:500}
+.mcard .row .v{font-family:var(--mono);font-size:12px;color:var(--scan)}
+
+/* ============ ROADMAP / TEAM ============ */
+.team-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+@media(max-width:820px){.team-split{grid-template-columns:1fr}}
+.squad{border:1px solid var(--line);border-radius:10px;background:var(--bg-2);overflow:hidden}
+.squad .sh{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
+.squad.vision .sh{background:linear-gradient(90deg,rgba(43,108,176,.14),transparent)}
+.squad.agentic .sh{background:linear-gradient(90deg,rgba(192,138,46,.14),transparent)}
+.squad .sh .badge{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;
+  font-family:var(--cond);font-weight:700;font-size:18px;color:#0a0c0d;flex-shrink:0}
+.squad.vision .sh .badge{background:#4a90d9}.squad.agentic .sh .badge{background:#e0a53e}
+.squad .sh h3{font-family:var(--cond);font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:-.005em}
+.squad .sh .cnt{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-top:2px}
+.squad .members{padding:8px 22px 18px}
+.member{padding:13px 0;border-bottom:1px dashed var(--line);display:flex;gap:14px;align-items:flex-start}
+.member:last-child{border-bottom:0}
+.member .rid{font-family:var(--mono);font-size:10px;color:#0a0c0d;background:var(--ink-3);border-radius:4px;
+  padding:2px 6px;flex-shrink:0;margin-top:2px}
+.squad.vision .member .rid{background:#4a90d9}.squad.agentic .member .rid{background:#e0a53e}
+.member .mbody{flex:1}
+.member .role{font-size:14px;font-weight:600;color:var(--ink)}
+.member .owns{font-size:12.5px;color:var(--ink-2);margin-top:3px}
+.member .owns b{color:var(--scan);font-weight:500;font-family:var(--mono);font-size:11px}
+
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:4px}
+@media(max-width:720px){.rules{grid-template-columns:1fr}}
+.rule{border:1px solid var(--line);border-left:2px solid var(--signal-dim);border-radius:0 6px 6px 0;
+  background:var(--bg-2);padding:16px 20px}
+.rule h4{font-size:14px;color:var(--ink)}
+.rule p{font-size:13px;color:var(--ink-2);margin:7px 0 0}
+
+/* sprint timeline */
+.sprints{position:relative;padding-left:22px;margin-top:8px}
+.sprints::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;
+  background:linear-gradient(var(--signal),var(--scan),var(--amber),var(--line))}
+.sprint{position:relative;margin-bottom:14px;background:var(--bg-2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sprint::before{content:"";position:absolute;left:-26px;top:26px;width:11px;height:11px;border-radius:50%;
+  background:var(--signal);box-shadow:0 0 0 4px var(--bg),0 0 12px rgba(198,242,78,.5)}
+.sprint-head{padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;cursor:pointer;user-select:none}
+.sprint-head:hover{background:var(--bg-3)}
+.sprint-head .l .wk{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--signal-dim)}
+.sprint-head .l h3{font-family:var(--cond);font-weight:700;font-size:21px;text-transform:uppercase;margin-top:5px;letter-spacing:-.005em}
+.sprint-head .l .obj{font-size:13.5px;color:var(--ink-2);margin-top:6px;max-width:64ch}
+.sprint-head .r{text-align:right;flex-shrink:0;display:flex;align-items:center;gap:12px}
+.sprint-head .gate{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--amber);border:1px solid rgba(242,177,52,.35);border-radius:100px;padding:4px 10px}
+.sprint-head .chev{color:var(--ink-3);font-family:var(--mono);font-size:18px;transition:.2s}
+.sprint.open .chev{transform:rotate(90deg);color:var(--signal)}
+.sprint-body{max-height:0;overflow:hidden;transition:max-height .42s ease}
+.sprint.open .sprint-body{max-height:1600px}
+.sprint-inner{padding:2px 22px 22px;border-top:1px solid var(--line)}
+.lane-work{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:16px}
+@media(max-width:760px){.lane-work{grid-template-columns:1fr;gap:14px}}
+.wlane{}
+.wlane .wh{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.wlane.v .wh{color:#6aa8e0}.wlane.a .wh{color:#e0a53e}
+.wlane .wh .dot{width:8px;height:8px;border-radius:2px}
+.wlane.v .wh .dot{background:#4a90d9}.wlane.a .wh .dot{background:#e0a53e}
+.wlane ul{list-style:none;margin:0;padding:0}
+.wlane li{position:relative;padding:5px 0 5px 20px;font-size:13px;color:var(--ink-2);line-height:1.5}
+.wlane li::before{content:"›";position:absolute;left:4px;top:5px;color:var(--signal);font-family:var(--mono)}
+.wlane li b{color:var(--ink);font-weight:500}
+.sprint-foot{margin-top:18px;padding:14px 16px;background:var(--bg);border:1px solid var(--line);border-radius:6px;
+  display:flex;gap:26px;flex-wrap:wrap}
+.sprint-foot .sf{font-size:12.5px;color:var(--ink-2)}
+.sprint-foot .sf .h{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);display:block;margin-bottom:5px}
+.sprint-foot .sf b{color:var(--signal)}
+.integration-note{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-family:var(--mono);
+  font-size:10.5px;letter-spacing:.04em;color:var(--scan);border:1px solid rgba(78,201,217,.3);border-radius:100px;padding:4px 12px}
+
+/* contract table */
+.ctable-wrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg-2)}
+.ctable-scroll{overflow-x:auto}
+table.ctable{width:100%;border-collapse:collapse;font-size:13px}
+@media(max-width:760px){table.ctable{min-width:680px}}
+table.ctable th,table.ctable td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+table.ctable th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);background:var(--bg-3)}
+table.ctable td{color:var(--ink-2)}
+table.ctable tr:last-child td{border-bottom:0}
+table.ctable .own{font-family:var(--mono);font-size:11px;white-space:nowrap}
+table.ctable .own.v{color:#6aa8e0}.own.a{color:#e0a53e}
+table.ctable .io{font-family:var(--mono);font-size:11px;color:var(--scan)}
+table.ctable td b{color:var(--ink);font-weight:500}
+
+/* raci / dependency mini */
+.dep-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:4px}
+@media(max-width:820px){.dep-grid{grid-template-columns:1fr}}
+.depcard{border:1px solid var(--line);border-radius:8px;background:var(--bg-2);padding:20px}
+.depcard .dn{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--signal-dim)}
+.depcard h4{font-family:var(--cond);font-weight:700;font-size:18px;text-transform:uppercase;margin:8px 0 10px}
+.depcard ol{margin:0;padding-left:18px}
+.depcard li{font-size:12.5px;color:var(--ink-2);margin:6px 0}
+</style>
+</head>
+<body>
+
+<!-- ============ TOP BAR ============ -->
+<div class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="status-dot"></span>PS<b>·05</b> / IMAGING-DX-AGENT</span>
+    <div class="pagetabs">
+      <button class="pagetab active" data-page="console">Console</button>
+      <button class="pagetab" data-page="brief">Project Brief</button>
+      <button class="pagetab" data-page="roadmap">Roadmap</button>
+    </div>
+    <nav class="topnav">
+      <a href="#approach">Approach</a>
+      <a href="#arch">Architecture</a>
+      <a href="#blueprint">Blueprint</a>
+      <a href="#agents">Agents</a>
+      <a href="#patterns">Patterns</a>
+      <a href="#stack">Stack</a>
+      <a href="#phases">Phases</a>
+      <a href="#evals">Evals</a>
+      <a href="#repos">Repos</a>
+      <a href="#reliability">Reliability</a>
+    </nav>
+  </div>
+</div>
+
+<!-- ============ PAGE: CONSOLE ============ -->
+<main id="page-console" class="page active">
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="tag"><span class="status-dot" style="animation:none"></span>RSNA Pneumonia Detection Challenge · 24 GB VRAM budget · fully local</span>
+        <h1><span class="lo">Autonomous</span><br>Medical Imaging<br><span class="hi">Diagnosis Agent</span></h1>
+        <p class="sub">A build console for an <b>agentic chest-X-ray pipeline</b>: detect &amp; localize pneumonia, explain it with Grad-CAM, ground every recommendation in retrieved evidence, verify before a clinician approves. This page is the single source of truth — <b>thinking approach, architecture, phased plan, evaluation ecosystem, and vetted open-source repos.</b></p>
+        <div class="hero-cta">
+          <a class="btn primary" href="#phases">Open the build plan</a>
+          <a class="btn" href="#arch">See the architecture</a>
+        </div>
+      </div>
+      <div class="plate" aria-hidden="true">
+        <span class="corner a"></span><span class="corner b"></span><span class="corner c"></span><span class="corner d"></span>
+        <div class="ribs"></div><div class="lungL"></div><div class="lungR"></div>
+        <div class="heat"></div><div class="bbox"></div>
+        <div class="scanline"></div>
+        <div class="hud tl">VIEW · PA<br>ID · 00042</div>
+        <div class="hud tr">AGE 61 · M<br>1024×1024</div>
+        <div class="hud bl">GRAD-CAM · ON<br>IoU 0.71</div>
+        <div class="hud br">STATUS · AWAIT<br>HITL APPROVAL</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="n">10</div><div class="l">Pipeline nodes</div></div>
+      <div class="stat"><div class="n">4+3</div><div class="l">Reasoning agents</div></div>
+      <div class="stat"><div class="n">8</div><div class="l">Build phases</div></div>
+      <div class="stat"><div class="n">6</div><div class="l">Metric layers</div></div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ 01 APPROACH ============ -->
+<section id="approach">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">01 /</span><h2>The thinking approach</h2></div>
+    <p class="sec-lead">Before a single model is trained, decide what kind of system this is. This is <b>not</b> a Kaggle leaderboard sprint — it is a clinical decision-support system where a false negative is the expensive failure mode and where every claim must be traceable. Three commitments shape every downstream choice.</p>
+    <div class="divider"></div>
+    <div class="think">
+      <div class="card">
+        <div class="k">Commitment 01</div>
+        <h3>Vision is a tool, not the agent</h3>
+        <p>The detector (classification + bounding box) and Grad-CAM are deterministic tools with strict I/O schemas. The LLM never computes a probability or a coordinate — it <em>reasons over</em> tool outputs. If correctness matters, the language model must not be the thing computing it.</p>
+        <div class="q">"LLMs are CPUs. Agents are processes. The framework is the OS."</div>
+      </div>
+      <div class="card">
+        <div class="k">Commitment 02</div>
+        <h3>Recall-first, then calibrate</h3>
+        <p>Optimize the operating point for high recall (minimize missed pneumonia), then attach a calibrated confidence so the verifier and clinician know exactly how much to trust each read. Uncertainty is a first-class output, not an afterthought.</p>
+        <div class="q">"A confident wrong answer is worse than an honest uncertain one."</div>
+      </div>
+      <div class="card">
+        <div class="k">Commitment 03</div>
+        <h3>Every claim is grounded &amp; gated</h3>
+        <p>Diagnosis reasoning is grounded in ATS/IDSA guidelines + literature via RAG; a Verifier agent checks evidence-answer consistency and calibration; a human approves. Three independent gates before anything is "final."</p>
+        <div class="q">"Reflection isn't for intelligence. It's for risk reduction."</div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>Scoping guardrail</b>
+      Multi-agent is an architectural pattern, not a default — it adds cost and latency. We use it here specifically because the work exceeds one role and one context window (perception → reasoning → retrieval → verification → oversight), and because a regulated domain demands an auditable trace of <em>every</em> decision. Anywhere a single tool call suffices, we do not spawn an agent.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 ARCHITECTURE ============ -->
+<section id="arch">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">02 /</span><h2>System architecture</h2></div>
+    <p class="sec-lead">An <b>orchestrator–specialist</b> topology on LangGraph: a supervisor holds shared state, routes to specialist nodes, and enforces the human checkpoint. Perception is fast and deterministic; reasoning is agentic and grounded; oversight is mandatory. State is checkpointed so any run can be paused, inspected, and resumed — the audit trail a clinical system needs.</p>
+    <div class="divider"></div>
+
+    <div class="arch">
+      <div class="arch-lane">
+        <div class="lane-label">Input<span class="lx">RAW DATA</span></div>
+        <div class="lane-nodes">
+          <div class="node"><span class="nid">IN</span><h4>Chest X-ray + Metadata</h4><p>DICOM/PNG frontal view (PA/AP) with Age · Sex · View Position.</p><span class="tag2">pydicom · SimpleITK</span></div>
+        </div>
+      </div>
+      <div class="arch-lane">
+        <div class="lane-label">AI Perception<span class="lx">DETERMINISTIC</span></div>
+        <div class="lane-nodes">
+          <div class="node"><span class="nid">N1</span><h4>Preprocessing Agent</h4><p>Validate → resize → CLAHE normalize → augment. Rejects malformed/lateral views.</p><span class="tag2">OpenCV · MONAI · Albumentations</span></div>
+          <div class="node"><span class="nid">N2</span><h4>Analysis Agent</h4><p>Classifier (ViT/CNN) for Normal/Opacity/Other + detector for bounding boxes.</p><span class="tag2">timm · YOLOv11 · MMDetection</span></div>
+        </div>
+      </div>
+      <div class="arch-lane">
+        <div class="lane-label">Agentic Intel<span class="lx">REASONING</span></div>
+        <div class="lane-nodes">
+          <div class="node"><span class="nid">N3</span><h4>Explainability Agent</h4><p>Grad-CAM / Grad-CAM++ heatmap over the classifier's decision.</p><span class="tag2">pytorch-grad-cam</span></div>
+          <div class="node"><span class="nid">N4</span><h4>Metadata Agent</h4><p>Turns demographics into risk priors (age, sex) fed to reasoning.</p><span class="tag2">rules + prompt</span></div>
+          <div class="node"><span class="nid">N5</span><h4>Clinical Reasoning Team</h4><p>Diagnosis · Evidence · Verifier · Report agents coordinated on the graph.</p><span class="tag2">LangGraph supervisor</span></div>
+        </div>
+      </div>
+      <div class="arch-lane">
+        <div class="lane-label">Knowledge + Verify<span class="lx">GROUNDING</span></div>
+        <div class="lane-nodes">
+          <div class="node"><span class="nid">N6</span><h4>Medical RAG Agent</h4><p>Retrieves from ATS/IDSA guidelines + Semantic Scholar over a FAISS index.</p><span class="tag2">FAISS · BGE · LangChain</span></div>
+          <div class="node verify"><span class="nid">N7</span><h4>Verification Agent</h4><p>Evidence–answer consistency + confidence calibration (ECE). Can send back to N5.</p><span class="tag2">Reflection loop</span></div>
+        </div>
+      </div>
+      <div class="arch-lane">
+        <div class="lane-label">Human Oversight<span class="lx">GATE</span></div>
+        <div class="lane-nodes">
+          <div class="node hitl"><span class="nid">N9</span><h4>Human-in-the-Loop</h4><p>Clinician reviews heatmap + evidence, then Approve or Revise. Graph interrupt.</p><span class="tag2">LangGraph interrupt()</span></div>
+          <div class="node"><span class="nid">N10</span><h4>Final Diagnostic Report</h4><p>Class · box · Grad-CAM · confidence · cited recommendation · approval status.</p><span class="tag2">Streamlit + PDF</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="flow-note" style="margin-top:12px;border:1px solid var(--line);border-radius:6px">
+      FLOW · <b>IN</b> → N1 → N2 → { N3 ‖ N4 } → <b>N5</b> ⇄ N6 ⇄ N7 <span style="color:var(--amber)">(reflection loop until consistent)</span> → <b>N9</b> gate → N10. Supervisor owns shared state; N7→N5 back-edge is the self-correction path.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02B BLUEPRINT / LAYER-BY-LAYER ============ -->
+<section id="blueprint">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">02·B /</span><h2>Architecture blueprint — layer by layer</h2></div>
+    <p class="sec-lead">The full system as a set of swimlanes, faithful to the reference diagram: data flows top-to-bottom through <b>Input → AI Perception → Agentic Intelligence → Knowledge &amp; Verification → Human Oversight → Report</b>, then out to Evaluation. Each numbered node maps to the pipeline. Below the map, every layer expands into its component-level internals, workflow, and I/O contract.</p>
+
+    <div class="bp-legend">
+      <span class="lg"><span class="sw input"></span>Input</span>
+      <span class="lg"><span class="sw perc"></span>AI Perception</span>
+      <span class="lg"><span class="sw agent"></span>Agentic Intelligence</span>
+      <span class="lg"><span class="sw rag"></span>Knowledge / RAG</span>
+      <span class="lg"><span class="sw verify"></span>Verification</span>
+      <span class="lg"><span class="sw human"></span>Human Oversight</span>
+      <span class="lg"><span class="sw report"></span>Report</span>
+    </div>
+
+    <!-- ===== SWIMLANE MAP ===== -->
+    <div class="swim">
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">Input Data</span><span class="s">multimodal</span></div>
+        <div class="swim-cells">
+          <div class="cell input"><span class="cid">IN</span><h4>Chest X-ray + Metadata</h4><div class="sub">DICOM · PNG · NIfTI</div>
+            <ul><li>Frontal view (PA / AP)</li><li>Age · Sex · View Position</li><li>Optional: vitals, CBC, CRP, priors</li></ul>
+            <div class="flowtag">OUT → <b>N1</b></div></div>
+          <div class="cell input"><span class="cid">◱</span><h4>Hospital Integration</h4><div class="sub">PACS · RIS · HL7 · FHIR</div>
+            <ul><li>Streaming + batch ingest</li><li>DICOM tag extraction</li><li>Quality &amp; corruption checks</li></ul>
+            <div class="flowtag">feeds metadata bus</div></div>
+        </div>
+      </div>
+
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">AI Perception</span><span class="s">deterministic</span></div>
+        <div class="swim-cells">
+          <div class="cell perc"><span class="cid">1</span><h4>Image Preprocessing Agent</h4><div class="sub">validate · resize · normalize · augment</div>
+            <ul><li>Orientation + quality gate</li><li>CLAHE · normalization</li><li>Lung segmentation, artifact removal</li></ul>
+            <div class="flowtag">OUT → <b>N2</b></div></div>
+          <div class="cell perc"><span class="cid">2</span><h4>Chest X-ray Analysis Agent</h4><div class="sub">CNN / ViT</div>
+            <ul><li>Classification: Normal / Opacity / Other</li><li>Lesion detection (boxes + scores)</li><li>Uncertainty + feature maps</li></ul>
+            <div class="flowtag">OUT → <b>N3 ‖ N4 → N5</b></div></div>
+        </div>
+      </div>
+
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">Agentic Intelligence</span><span class="s">reasoning</span></div>
+        <div class="swim-cells">
+          <div class="cell agent"><span class="cid">3</span><h4>Explainability Agent</h4><div class="sub">Grad-CAM++</div>
+            <ul><li>Heatmap over decision</li><li>CAM–box IoU alignment</li></ul>
+            <div class="flowtag">OUT → <b>N5</b> + report</div></div>
+          <div class="cell agent"><span class="cid">4</span><h4>Patient Metadata Agent</h4><div class="sub">tabular fusion</div>
+            <ul><li>Demographics → risk priors</li><li>Cross-attention fusion</li></ul>
+            <div class="flowtag">OUT → <b>N5</b></div></div>
+          <div class="cell agent"><span class="cid">5</span><h4>Multi-Agent Clinical Reasoning</h4><div class="sub">LangGraph / CrewAI</div>
+            <ul><li>Diagnosis · Evidence · Verifier · Report</li><li>Supervisor holds shared state</li></ul>
+            <div class="flowtag">⇄ <b>N6</b> · ⇄ <b>N7</b> · → <b>N9</b></div></div>
+        </div>
+      </div>
+
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">Knowledge &amp; Verification</span><span class="s">grounding</span></div>
+        <div class="swim-cells">
+          <div class="cell rag"><span class="cid">6</span><h4>Medical RAG Agent</h4><div class="sub">ATS/IDSA · Semantic Scholar · FAISS</div>
+            <ul><li>Hybrid retrieval (BM25 + dense)</li><li>Cross-encoder rerank</li><li>Citations + confidence</li></ul>
+            <div class="flowtag">⇄ <b>N5</b> (evidence)</div></div>
+          <div class="cell verify"><span class="cid">7</span><h4>Clinical Verification Agent</h4><div class="sub">evidence validation + calibration</div>
+            <ul><li>Evidence–answer consistency</li><li>ECE / temperature scaling</li><li>Contradiction detection</li></ul>
+            <div class="flowtag">pass → <b>N9</b> · revise → <b>N5</b></div></div>
+        </div>
+      </div>
+
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">Human Oversight</span><span class="s">mandatory gate</span></div>
+        <div class="swim-cells">
+          <div class="cell human"><span class="cid">9</span><h4>Human-in-the-Loop Approval</h4><div class="sub">radiologist dashboard</div>
+            <ul><li>Review heatmap · boxes · evidence</li><li>Approve / Revise / Reject</li><li>Feedback loop + audit trail</li></ul>
+            <div class="flowtag">approve → <b>N10</b> · revise → <b>N5</b></div></div>
+        </div>
+      </div>
+
+      <div class="swim-row">
+        <div class="swim-lbl"><span class="t">Report</span><span class="s">output</span></div>
+        <div class="swim-cells">
+          <div class="cell report"><span class="cid">10</span><h4>Final Diagnostic Report</h4><div class="sub">PDF · JSON · FHIR · HL7</div>
+            <ul><li>Class · box · Grad-CAM · confidence</li><li>Evidence-based recommendation (cited)</li><li>Human approval status · version history</li></ul>
+            <div class="flowtag">→ Evaluation &amp; benchmark</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-note" style="border:1px solid var(--line);border-radius:6px">
+      DATA FLOW · <b>IN</b> → 1 → 2 → { 3 ‖ 4 } → <b>5</b> ⇄ 6 ⇄ 7 <span style="color:var(--amber)">(reflection until consistent)</span> → <b>9</b> gate → 10 → Evaluation. Solid edges carry data; the 7→5 and 9→5 back-edges carry <b>revisions</b>.
+    </div>
+
+    <p class="sec-lead" style="margin-top:44px">Expand any layer for its component-level breakdown — internal workflow, algorithms, libraries, and the input/output contract that connects it to its neighbors.</p>
+
+    <!-- ===== DEEP DIVES ===== -->
+
+    <!-- LAYER 1: INPUT -->
+    <div class="layerdeep open">
+      <div class="ld-head input"><div class="ld-badge">IN</div><div class="tt"><div class="k">Layer 01 · deterministic</div><h3>Input Data &amp; patient metadata</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">A multimodal intake that accepts a frontal chest radiograph plus structured patient context, normalizes formats, and rejects anything unusable <em>before</em> it reaches a model. In a real hospital this is where PACS/RIS integration and DICOM parsing live; for the hackathon, the RSNA DICOMs plus Age/Sex/View Position are the required core, with richer fields as optional extensions.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Image ingest</div><p>Accept DICOM / PNG / JPEG / NIfTI; extract pixel array + DICOM tags.</p><div class="io2">IN · <b>raw file</b><br>OUT · <b>1024² array + tags</b></div></div>
+          <div class="comp"><div class="ch">Metadata bus</div><p>Age, Sex, View Position (required); vitals, CBC, CRP, ESR, priors (optional).</p><div class="io2">IN · <b>tabular / HL7 / FHIR</b><br>OUT · <b>typed record</b></div></div>
+          <div class="comp"><div class="ch">Quality gate</div><p>Corruption detection, image-quality scoring, missing-field detection.</p><div class="io2">IN · <b>array + record</b><br>OUT · <b>accept / reject + reason</b></div></div>
+          <div class="comp"><div class="ch">Hospital integration</div><p>PACS / RIS connectors, HL7 v2 &amp; FHIR resources, streaming + batch APIs.</p><div class="io2">IN · <b>hospital systems</b><br>OUT · <b>normalized study</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">receive</span><span class="ar">→</span><span class="step">parse DICOM</span><span class="ar">→</span><span class="step">quality gate</span><span class="ar">→</span><span class="step">normalize record</span><span class="ar">→</span><span class="step hot">emit to N1</span></div>
+        <div class="ld-meta">
+          <div class="m"><span class="mh">Libraries</span><div class="chiprow"><span class="chip">pydicom</span><span class="chip">SimpleITK</span><span class="chip">nibabel</span><span class="chip">fhir.resources</span></div></div>
+          <div class="m"><span class="mh">Failure handling</span><div class="chiprow"><span class="chip">reject + log reason</span><span class="chip">impute missing meta</span></div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 2: PERCEPTION -->
+    <div class="layerdeep">
+      <div class="ld-head perc"><div class="ld-badge">P</div><div class="tt"><div class="k">Layer 02 · deterministic</div><h3>AI Perception</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">Two nodes turn pixels into structured signals. The <b>Preprocessing Agent (N1)</b> makes every image model-ready and comparable; the <b>Analysis Agent (N2)</b> classifies and localizes. Everything here is deterministic — no LLM touches a pixel or a coordinate. These outputs are the ground the reasoning layer stands on.</p>
+
+        <p class="mini-h" style="color:var(--scan)">Node 1 · Image Preprocessing Agent</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Image validation</div><p>Orientation detection, view-position check, rejects lateral / corrupt frames.</p><div class="io2">IN · <b>raw array</b> · OUT · <b>valid frame</b></div></div>
+          <div class="comp"><div class="ch">Resize + pad</div><p>Standardize to model resolution; aspect-preserving pad; patch extraction option.</p><div class="io2">IN · <b>valid frame</b> · OUT · <b>1024² tensor</b></div></div>
+          <div class="comp"><div class="ch">Normalization</div><p>CLAHE + histogram equalization, contrast enhancement, intensity normalization.</p><div class="io2">IN · <b>tensor</b> · OUT · <b>normalized tensor</b></div></div>
+          <div class="comp"><div class="ch">Data augmentation</div><p>Flip · rotation · affine · elastic · CutMix / MixUp (train-time only).</p><div class="io2">IN · <b>tensor</b> · OUT · <b>augmented batch</b></div></div>
+          <div class="comp"><div class="ch">Clean-up ops</div><p>Artifact + noise removal, optional bone suppression, lung segmentation.</p><div class="io2">IN · <b>tensor</b> · OUT · <b>masked tensor</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">validate</span><span class="ar">→</span><span class="step">resize / pad</span><span class="ar">→</span><span class="step">CLAHE normalize</span><span class="ar">→</span><span class="step">augment</span><span class="ar">→</span><span class="step hot">batch → N2</span></div>
+
+        <p class="mini-h" style="color:var(--scan);margin-top:22px">Node 2 · Chest X-ray Analysis Agent</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Classifier head</div><p>ViT / ConvNeXt / DenseNet backbone → Normal / Lung-Opacity / Other. Recall-first threshold.</p><div class="io2">IN · <b>tensor</b> · OUT · <b>class + logits</b></div></div>
+          <div class="comp"><div class="ch">Detector head</div><p>YOLOv11 or RetinaNet (ResNet-50) → lesion boxes; optional weighted-box-fusion ensemble.</p><div class="io2">IN · <b>tensor</b> · OUT · <b>boxes + scores</b></div></div>
+          <div class="comp"><div class="ch">Uncertainty</div><p>MC-Dropout / deep-ensemble variance → per-read confidence signal.</p><div class="io2">IN · <b>logits</b> · OUT · <b>uncertainty</b></div></div>
+          <div class="comp"><div class="ch">Feature export</div><p>Last conv map + embeddings passed downstream for Grad-CAM and fusion.</p><div class="io2">IN · <b>backbone</b> · OUT · <b>feature maps</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">backbone</span><span class="ar">→</span><span class="step">classify</span><span class="ar">+</span><span class="step">detect</span><span class="ar">→</span><span class="step">calibrate conf.</span><span class="ar">→</span><span class="step hot">→ N3 ‖ N4 → N5</span></div>
+        <div class="ld-meta">
+          <div class="m"><span class="mh">Libraries</span><div class="chiprow"><span class="chip">MONAI</span><span class="chip">timm</span><span class="chip">ultralytics</span><span class="chip">Albumentations</span><span class="chip">OpenCV</span></div></div>
+          <div class="m"><span class="mh">Serving</span><div class="chiprow"><span class="chip">ONNX / TensorRT</span><span class="chip">FP16 / INT8</span></div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 3: AGENTIC -->
+    <div class="layerdeep">
+      <div class="ld-head agent"><div class="ld-badge">A</div><div class="tt"><div class="k">Layer 03 · reasoning</div><h3>Agentic Intelligence</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">Where deterministic signals become clinical reasoning. Explainability (N3) and Metadata (N4) run in parallel and feed the Multi-Agent Reasoning core (N5), where a LangGraph supervisor coordinates four specialists over shared state. This is the only layer where an LLM reasons — and it reasons strictly <em>over tool outputs</em>, never computing numbers itself.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">N3 · Explainability</div><p>Grad-CAM++ / LayerCAM / EigenCAM over the classifier's target layer; measures CAM–box IoU for alignment.</p><div class="io2">IN · <b>feature maps</b> · OUT · <b>heatmap + IoU</b></div></div>
+          <div class="comp"><div class="ch">N4 · Metadata fusion</div><p>Categorical embeddings + tabular net; early / late / cross-attention fusion into a patient representation.</p><div class="io2">IN · <b>record</b> · OUT · <b>risk priors</b></div></div>
+          <div class="comp"><div class="ch">N5 · Diagnosis Agent</div><p>Fuses class + boxes + CAM + priors into a structured candidate diagnosis and differential.</p><div class="io2">IN · <b>all signals</b> · OUT · <b>candidate Dx</b></div></div>
+          <div class="comp"><div class="ch">N5 · Evidence Agent</div><p>Calls the RAG store (N6) for supporting / contradicting passages with source IDs.</p><div class="io2">IN · <b>candidate</b> · OUT · <b>evidence + cites</b></div></div>
+          <div class="comp"><div class="ch">N5 · Verifier Agent</div><p>Adversarial check against evidence + calibration; routes revisions back on the reflection edge.</p><div class="io2">IN · <b>Dx + evidence</b> · OUT · <b>pass / revise</b></div></div>
+          <div class="comp"><div class="ch">N5 · Report Agent</div><p>Composes the structured report only after the verifier passes.</p><div class="io2">IN · <b>verified bundle</b> · OUT · <b>report draft</b></div></div>
+        </div>
+        <div class="pipe"><span class="step">{ N3 ‖ N4 }</span><span class="ar">→</span><span class="step hot">Diagnosis</span><span class="ar">→</span><span class="step">Evidence (⇄N6)</span><span class="ar">→</span><span class="step">Verifier</span><span class="ar">↺</span><span class="step hot">Report → N9</span></div>
+        <div class="ld-meta">
+          <div class="m"><span class="mh">Framework</span><div class="chiprow"><span class="chip">LangGraph supervisor</span><span class="chip">shared state</span><span class="chip">interrupt()</span></div></div>
+          <div class="m"><span class="mh">Patterns</span><div class="chiprow"><span class="chip">plan-and-solve</span><span class="chip">reflection</span><span class="chip">parallelization</span></div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 4: KNOWLEDGE / RAG -->
+    <div class="layerdeep">
+      <div class="ld-head rag"><div class="ld-badge">K</div><div class="tt"><div class="k">Layer 04 · grounding</div><h3>Knowledge &amp; Medical RAG</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">The grounding layer (N6). A fully-offline hybrid retriever over trusted medical sources so that <em>every</em> recommendation carries a citation, a source, and a confidence. Retrieval-only — these sources never enter the evaluation set.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Ingestion</div><p>Chunk ATS/IDSA CAP guidelines, Semantic Scholar / PubMed abstracts; incremental indexing.</p><div class="io2">IN · <b>documents</b> · OUT · <b>chunks + meta</b></div></div>
+          <div class="comp"><div class="ch">Embedding</div><p>bge-m3 / MedCPT / BioClinicalBERT dense vectors, stored locally.</p><div class="io2">IN · <b>chunks</b> · OUT · <b>vectors</b></div></div>
+          <div class="comp"><div class="ch">Vector store</div><p>FAISS index (Milvus / Qdrant / Chroma as scale-up options).</p><div class="io2">IN · <b>vectors</b> · OUT · <b>ANN index</b></div></div>
+          <div class="comp"><div class="ch">Hybrid retrieval</div><p>BM25 sparse + dense fusion, then cross-encoder rerank + context compression.</p><div class="io2">IN · <b>query</b> · OUT · <b>ranked passages</b></div></div>
+          <div class="comp"><div class="ch">Citation + grounding</div><p>Attaches source, publication date, recommendation level; hallucination detection.</p><div class="io2">IN · <b>passages</b> · OUT · <b>grounded evidence</b></div></div>
+        </div>
+        <div class="pipe"><span class="step">ingest</span><span class="ar">→</span><span class="step">embed</span><span class="ar">→</span><span class="step hot">FAISS</span><span class="ar">→</span><span class="step">hybrid + rerank</span><span class="ar">→</span><span class="step hot">cited evidence → N5</span></div>
+        <div class="ld-meta">
+          <div class="m"><span class="mh">Eval</span><div class="chiprow"><span class="chip">RAGAS context recall</span><span class="chip">faithfulness</span></div></div>
+          <div class="m"><span class="mh">Sources</span><div class="chiprow"><span class="chip">ATS/IDSA</span><span class="chip">Semantic Scholar</span><span class="chip">PubMed</span></div></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 5: VERIFICATION -->
+    <div class="layerdeep">
+      <div class="ld-head verify"><div class="ld-badge">V</div><div class="tt"><div class="k">Layer 05 · gate 2 of 3</div><h3>Clinical Verification</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">Node 7 — the machine gate before the human gate. It checks that the diagnosis is actually supported by the retrieved evidence and that its confidence is honest, sending anything that fails back into the reasoning loop.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Evidence validation</div><p>Chain-of-verification: does each claim trace to a retrieved passage? Contradiction detection.</p><div class="io2">IN · <b>Dx + evidence</b> · OUT · <b>consistency score</b></div></div>
+          <div class="comp"><div class="ch">Confidence calibration</div><p>Temperature scaling · MC-Dropout · deep-ensemble → calibrated probability, ECE tracked.</p><div class="io2">IN · <b>logits + uncertainty</b> · OUT · <b>calibrated conf.</b></div></div>
+          <div class="comp"><div class="ch">Rule engine</div><p>Medical rule checks + multi-agent voting for high-risk reads; safety validation.</p><div class="io2">IN · <b>bundle</b> · OUT · <b>flags</b></div></div>
+          <div class="comp"><div class="ch">Escalation logic</div><p>Low consistency or poor calibration → revise (back to N5) or escalate to human.</p><div class="io2">IN · <b>flags</b> · OUT · <b>pass / revise / escalate</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">validate evidence</span><span class="ar">→</span><span class="step">calibrate</span><span class="ar">→</span><span class="step">rule + vote</span><span class="ar">→</span><span class="step hot">pass → N9</span><span class="ar">↺</span><span class="step">revise → N5</span></div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 6: HUMAN -->
+    <div class="layerdeep">
+      <div class="ld-head human"><div class="ld-badge">H</div><div class="tt"><div class="k">Layer 06 · gate 3 of 3</div><h3>Human Oversight</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">Node 9 — the mandatory human checkpoint, implemented as a LangGraph <code>interrupt()</code> that pauses the run with full context in view. A design pattern, not a fallback.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Radiologist dashboard</div><p>Streamlit UI: radiograph, boxes, Grad-CAM overlay, cited evidence, calibrated confidence side by side.</p><div class="io2">IN · <b>verified bundle</b> · OUT · <b>decision</b></div></div>
+          <div class="comp"><div class="ch">Annotation tools</div><p>Bounding-box editing, heatmap validation, correction capture.</p><div class="io2">IN · <b>review</b> · OUT · <b>edits</b></div></div>
+          <div class="comp"><div class="ch">Approve / Revise / Reject</div><p>Approve → report; Revise → re-enters graph at N5; Reject → close with reason.</p><div class="io2">IN · <b>clinician</b> · OUT · <b>routed state</b></div></div>
+          <div class="comp"><div class="ch">Governance</div><p>RBAC, immutable audit trail, version control, feedback loop for continuous learning.</p><div class="io2">IN · <b>every action</b> · OUT · <b>audit record</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">interrupt()</span><span class="ar">→</span><span class="step">clinician reviews</span><span class="ar">→</span><span class="step hot">approve → N10</span><span class="ar">↺</span><span class="step">revise → N5</span></div>
+      </div></div>
+    </div>
+
+    <!-- LAYER 7: REPORT -->
+    <div class="layerdeep">
+      <div class="ld-head report"><div class="ld-badge">R</div><div class="tt"><div class="k">Layer 07 · output</div><h3>Final Diagnostic Report</h3></div><div class="chev">›</div></div>
+      <div class="ld-body"><div class="ld-inner">
+        <p class="ld-lead">Node 10 — assembled only after all three gates pass. A single interoperable artifact that carries the finding, the evidence, the explanation, and the human sign-off, in both human- and machine-readable form.</p>
+        <div class="comp-grid">
+          <div class="comp"><div class="ch">Clinical content</div><p>Patient summary, classification, boxes, Grad-CAM, severity, differential, cited recommendation, follow-up.</p><div class="io2">IN · <b>approved bundle</b> · OUT · <b>report body</b></div></div>
+          <div class="comp"><div class="ch">Trust block</div><p>Confidence score, evidence citations with dates, limitations + warnings, approval status.</p><div class="io2">IN · <b>bundle</b> · OUT · <b>trust section</b></div></div>
+          <div class="comp"><div class="ch">Formats</div><p>PDF for clinicians; JSON / XML for systems; FHIR / HL7 for interoperability.</p><div class="io2">IN · <b>report</b> · OUT · <b>PDF · JSON · FHIR</b></div></div>
+          <div class="comp"><div class="ch">Versioning</div><p>Full version history; every revision and approver retained.</p><div class="io2">IN · <b>report</b> · OUT · <b>versioned record</b></div></div>
+        </div>
+        <div class="pipe"><span class="step hot">assemble</span><span class="ar">→</span><span class="step">attach evidence + conf.</span><span class="ar">→</span><span class="step">render PDF / FHIR</span><span class="ar">→</span><span class="step hot">→ Evaluation</span></div>
+      </div></div>
+    </div>
+
+    <div class="callout">
+      <b>Reading the map against the diagram</b>
+      The swimlanes mirror the reference figure one-to-one — same node numbers, same left-to-right agent order inside N5, same green RAG / purple verifier / gray human / dark-green report coding. Where the master-prompt spec adds enterprise depth (PACS/FHIR intake, hybrid rerank, calibration methods, RBAC + audit), those live inside the layer deep-dives as optional extensions, clearly beyond the hackathon's required core.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 AGENTS ============ -->
+<section id="agents">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">03 /</span><h2>The reasoning team</h2></div>
+    <p class="sec-lead">Four specialist reasoning agents inside node N5, each with a single job, a fixed tool catalog, and strict I/O. Keeping roles narrow is what makes the system debuggable — you can trace exactly which agent produced which claim.</p>
+    <div class="divider"></div>
+    <div class="agents">
+      <div class="agent">
+        <div class="top"><div class="glyph">Dx</div><div><h3>Diagnosis Agent</h3><div class="role">Synthesizer</div></div></div>
+        <p>Fuses detector output, Grad-CAM localization, and metadata priors into a candidate diagnosis + differential. Produces a structured claim, never free-form prose.</p>
+        <div class="io"><span>IN · <b>class, boxes, heatmap, priors</b></span><span>OUT · <b>candidate Dx + rationale</b></span></div>
+        <div class="pattern">PATTERN · Plan-and-solve</div>
+      </div>
+      <div class="agent">
+        <div class="top"><div class="glyph">Ev</div><div><h3>Evidence Agent</h3><div class="role">Retriever</div></div></div>
+        <p>Queries the Medical RAG store for guideline passages + literature that support or contradict the candidate. Returns passages with source IDs for citation.</p>
+        <div class="io"><span>IN · <b>candidate Dx</b></span><span>OUT · <b>ranked evidence + cites</b></span></div>
+        <div class="pattern">PATTERN · Tool-use / RAG</div>
+      </div>
+      <div class="agent">
+        <div class="top"><div class="glyph">✓</div><div><h3>Verifier Agent</h3><div class="role">Adversary</div></div></div>
+        <p>Checks the diagnosis against evidence and calibrated confidence. Flags unsupported claims and low-calibration reads, sending them back for revision.</p>
+        <div class="io"><span>IN · <b>Dx + evidence + conf.</b></span><span>OUT · <b>pass / revise + reasons</b></span></div>
+        <div class="pattern">PATTERN · Reflection loop</div>
+      </div>
+      <div class="agent">
+        <div class="top"><div class="glyph">Rx</div><div><h3>Report Agent</h3><div class="role">Composer</div></div></div>
+        <p>Assembles the final clinician-facing report only after the verifier passes: findings, cited recommendation, confidence, and a slot for human sign-off.</p>
+        <div class="io"><span>IN · <b>verified bundle</b></span><span>OUT · <b>structured report</b></span></div>
+        <div class="pattern">PATTERN · Structured generation</div>
+      </div>
+    </div>
+    <div class="callout">
+      <b>Why an explicit Verifier</b>
+      Recent reviews of clinical multi-agent systems report large accuracy gains when specialist agents cross-verify rather than a single LLM answering alone. The Verifier is the cheapest place to catch a hallucinated recommendation before it reaches a clinician — and the reflection back-edge resolves most reasoning failures that a raw re-run would not.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 PATTERNS ============ -->
+<section id="patterns">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">04 /</span><h2>Agentic design patterns applied</h2></div>
+    <p class="sec-lead">Each pattern is added to solve a specific failure mode, not for its own sake. The rule: stay on the minimum control mechanism per failure mode — add reflection only when verification fails, planning only when steps have dependencies, multi-agent only when work exceeds a single role.</p>
+    <div class="divider"></div>
+    <div class="patterns">
+      <div class="pat"><h4>Tool Use <span class="use">foundation</span></h4><p>Detector, Grad-CAM, RAG retriever and calibrator are a fixed tool catalog with strict input/output schemas. The agents select tools; the tools do the computing.</p><div class="where">SOLVES · <b>hallucinated numbers</b> — coordinates & probabilities come from tools.</div></div>
+      <div class="pat"><h4>Reflection <span class="use">verification</span></h4><p>The Verifier critiques the diagnosis against evidence and calibration, then routes back to the Diagnosis agent for one corrected pass. Bounded — not endless.</p><div class="where">SOLVES · <b>silent errors</b> — explicit critique before anything is final.</div></div>
+      <div class="pat"><h4>Planning <span class="use">dependencies</span></h4><p>The supervisor decomposes the read into ordered steps (perceive → localize → retrieve → verify) so the reasoning never drifts mid-task.</p><div class="where">SOLVES · <b>step-6 drift</b> — an explicit plan object per run.</div></div>
+      <div class="pat"><h4>Multi-Agent <span class="use">scope</span></h4><p>Perception, retrieval, verification and reporting each exceed one context window and one role, so they become specialist nodes on the graph.</p><div class="where">SOLVES · <b>one-agent-does-everything</b> — the classic production ceiling.</div></div>
+      <div class="pat"><h4>Human-in-the-Loop <span class="use">gate</span></h4><p>A graph interrupt pauses at N9; the clinician approves or revises with full evidence in view. Treated as a design pattern, not a fallback.</p><div class="where">SOLVES · <b>autonomy risk</b> — a mandatory checkpoint in a high-stakes domain.</div></div>
+      <div class="pat"><h4>Parallelization <span class="use">latency</span></h4><p>Explainability (N3) and Metadata (N4) have no dependency on each other and run concurrently via LangGraph's fan-out, cutting wall-clock latency.</p><div class="where">SOLVES · <b>serial slowness</b> — independent nodes run at once.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 STACK / ECOSYSTEM ============ -->
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">05 /</span><h2>The best-fit ecosystem</h2></div>
+    <p class="sec-lead">Chosen for a 24 GB single-GPU, fully-offline deployment. Every model runs quantized on-device; every service self-hosts. Where the brief lists a tool, we either keep it or state a stronger fit and why.</p>
+    <div class="divider"></div>
+    <div class="stack">
+      <div class="layer">
+        <div class="lh"><h3>Perception</h3><span class="b">VISION</span></div>
+        <ul>
+          <li><b>PyTorch + MONAI</b><span class="why">medical imaging primitives</span></li>
+          <li><b>timm ViT / ConvNeXt</b><span class="why">classifier backbone</span></li>
+          <li><b>YOLOv11 or RetinaNet</b><span class="why">box localization</span></li>
+          <li><b>pytorch-grad-cam</b><span class="why">Grad-CAM++ heatmaps</span></li>
+          <li><b>Albumentations + CLAHE</b><span class="why">CXR-aware augment</span></li>
+          <li><b>pydicom · SimpleITK</b><span class="why">DICOM I/O</span></li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="lh"><h3>Reasoning</h3><span class="b">AGENTIC</span></div>
+        <ul>
+          <li><b>LangGraph</b><span class="why">stateful graph + interrupt()</span></li>
+          <li><b>Qwen2.5 7B/14B 4-bit</b><span class="why">local reasoning LLM</span></li>
+          <li><b>Llama 3.1 8B (alt)</b><span class="why">fallback reasoner</span></li>
+          <li><b>vLLM / Ollama</b><span class="why">quantized serving on 24 GB</span></li>
+          <li><b>FAISS + bge-m3</b><span class="why">dense retrieval index</span></li>
+          <li><b>MedGemma / CheXagent</b><span class="why">bonus VLM second opinion</span></li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="lh"><h3>Eval + Ops</h3><span class="b">RELIABILITY</span></div>
+        <ul>
+          <li><b>DeepEval</b><span class="why">CI/CD deployment gate</span></li>
+          <li><b>RAGAS</b><span class="why">reference-free RAG metrics</span></li>
+          <li><b>Arize Phoenix</b><span class="why">OTel trace observability</span></li>
+          <li><b>MLflow</b><span class="why">model + experiment registry</span></li>
+          <li><b>Streamlit</b><span class="why">clinician review UI</span></li>
+          <li><b>Docker + DVC</b><span class="why">reproducible offline build</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <b>Deviations from the brief, justified</b>
+      YOLOv11 is added alongside RetinaNet — RetinaNet ensembles historically topped the RSNA leaderboard (high mAP), while YOLOv11 gives real-time speed inside the VRAM budget; run both, keep the stronger validation mAP. vLLM/Ollama is added for 4-bit serving so a 14B reasoner + a ViT detector + a retriever all coexist under 24 GB. Phoenix (OpenTelemetry-native, self-hostable) is the observability backbone so the whole system stays fully offline.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 PHASES ============ -->
+<section id="phases">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">06 /</span><h2>Phased build plan</h2></div>
+    <p class="sec-lead">Eight phases, sequenced so each produces a measurable deliverable before the next begins. Click any phase to expand its tasks, tooling, exit criteria, and deliverable. Build vertical slices — a thin end-to-end path first, then deepen each node.</p>
+    <div class="divider"></div>
+
+    <div class="phases">
+
+      <div class="phase open">
+        <div class="phase-head"><div class="l"><div class="p">Phase 00 · Foundation</div><h3>Data, splits &amp; scaffolding</h3><div class="goal">Reproducible, leak-free data and a runnable empty pipeline before any modeling.</div></div><div class="r"><div class="win">EXIT · frozen split + CI green</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Ingest RSNA DICOMs; convert to 1024×1024 with pydicom/SimpleITK</li>
+              <li>Build the fixed <b>70/15/15</b> split sorted by patientId, random_state=42 — no patient leakage across sets</li>
+              <li>Version data + splits with DVC; log everything to MLflow</li>
+              <li>Scaffold the LangGraph skeleton with stub nodes N1–N10</li>
+              <li>Set up Docker, Phoenix tracing, and a green CI pipeline</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">pydicom</span><span class="chip g">DVC</span><span class="chip g">MLflow</span><span class="chip">Docker</span><span class="chip">LangGraph stubs</span><span class="chip">Phoenix</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">split hash pinned</span><span class="chip">empty graph runs end-to-end</span></div>
+            <div class="deliver"><b>Deliverable</b>Frozen split manifest, data card, and a runnable (stubbed) pipeline in CI.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 01 · Perception A</div><h3>Classification backbone</h3><div class="goal">A calibrated Normal / Lung-Opacity / Other classifier — the recall-first core.</div></div><div class="r"><div class="win">EXIT · recall &amp; AUROC target</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Fine-tune a ViT (or ConvNeXt) via timm on the 3-class task</li>
+              <li>CLAHE + Albumentations augmentation; class-weighted loss for imbalance</li>
+              <li>Tune the operating threshold for <b>high recall</b> (minimize false negatives)</li>
+              <li>Apply temperature scaling; measure ECE for calibration</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">timm ViT</span><span class="chip g">ConvNeXt</span><span class="chip">Albumentations</span><span class="chip">temp-scaling</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">recall ≥ target on val</span><span class="chip">ECE reported</span></div>
+            <div class="deliver"><b>Deliverable</b>Registered classifier checkpoint + calibration curve + threshold rationale.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 02 · Perception B</div><h3>Lesion localization</h3><div class="goal">Bounding boxes on opacity regions, measured by IoU / mAP.</div></div><div class="r"><div class="win">EXIT · mAP@0.5 target</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Train YOLOv11 and a RetinaNet (ResNet-50); compare validation mAP</li>
+              <li>Optionally ensemble boxes with weighted-box-fusion (the RSNA-winning trick)</li>
+              <li>Wire N2 to emit boxes + scores in a strict schema</li>
+              <li>Validate IoU against ground-truth annotations</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">YOLOv11</span><span class="chip g">RetinaNet</span><span class="chip">MMDetection</span><span class="chip">WBF ensemble</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">mAP@0.5 target</span><span class="chip">schema-valid output</span></div>
+            <div class="deliver"><b>Deliverable</b>Detector checkpoint, IoU/mAP report, box-fusion config.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 03 · Explainability</div><h3>Grad-CAM &amp; alignment</h3><div class="goal">Heatmaps that actually overlap the lesion — the brownie-point win.</div></div><div class="r"><div class="win">EXIT · CAM–box IoU measured</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Generate Grad-CAM++ over the classifier's target layer (N3)</li>
+              <li>Overlay heatmap on the radiograph; export for the report</li>
+              <li><b>Validate alignment</b>: measure IoU between CAM mass and ground-truth box</li>
+              <li>Flag low-alignment reads for extra verifier scrutiny</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">pytorch-grad-cam</span><span class="chip">OpenCV overlay</span><span class="chip">IoU metric</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">CAM–lesion IoU logged</span></div>
+            <div class="deliver"><b>Deliverable</b>Explainability validation report (CAM vs ground-truth localization).</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 04 · Knowledge</div><h3>Medical RAG index</h3><div class="goal">Grounding store over ATS/IDSA guidelines + literature, retrieval-only.</div></div><div class="r"><div class="win">EXIT · RAGAS recall/precision</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Chunk ATS/IDSA CAP guidelines + Semantic Scholar abstracts</li>
+              <li>Embed with bge-m3; build a FAISS index (fully local)</li>
+              <li>Build N6 retriever tool returning passages + source IDs for citation</li>
+              <li>Evaluate with RAGAS: context precision, context recall, faithfulness</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">FAISS</span><span class="chip g">bge-m3</span><span class="chip">LangChain</span><span class="chip g">RAGAS</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">context-recall target</span><span class="chip">every claim cite-able</span></div>
+            <div class="deliver"><b>Deliverable</b>Offline FAISS index + retrieval eval report + citation contract.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 05 · Reasoning</div><h3>Multi-agent orchestration</h3><div class="goal">Wire the Dx / Evidence / Verifier / Report team with the reflection loop.</div></div><div class="r"><div class="win">EXIT · consistent verified output</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>Implement N5 supervisor + four specialist agents on LangGraph</li>
+              <li>Serve Qwen2.5 14B 4-bit via vLLM/Ollama within VRAM budget</li>
+              <li>Add the Verifier→Diagnosis reflection back-edge (bounded retries)</li>
+              <li>Enforce structured output schemas so the report never free-forms</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">LangGraph</span><span class="chip g">Qwen2.5 4-bit</span><span class="chip">vLLM</span><span class="chip">Pydantic schemas</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">no unsupported claims</span><span class="chip">retries bounded</span></div>
+            <div class="deliver"><b>Deliverable</b>Working reasoning graph with full step-level Phoenix traces.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 06 · Oversight</div><h3>Verification, calibration &amp; HITL</h3><div class="goal">The three gates: evidence check, calibrated confidence, clinician approval.</div></div><div class="r"><div class="win">EXIT · approve/revise loop live</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>N7 evidence-consistency + confidence calibration (ECE) checks</li>
+              <li>LangGraph <b>interrupt()</b> at N9 to pause for human review</li>
+              <li>Streamlit review UI: heatmap, boxes, evidence, confidence, Approve / Revise</li>
+              <li>Persist approval status + reviewer notes back into state</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">interrupt()</span><span class="chip g">Streamlit</span><span class="chip">ECE calibration</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">human gate blocks final</span><span class="chip">revise re-enters graph</span></div>
+            <div class="deliver"><b>Deliverable</b>Clinician review app + resumable checkpointed runs.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><div class="l"><div class="p">Phase 07 · Ship</div><h3>Report, eval harness &amp; demo</h3><div class="goal">Final report generator, the full evaluation ecosystem, and a packaged offline demo.</div></div><div class="r"><div class="win">EXIT · all gates green, dockerized</div><div class="chev">›</div></div></div>
+        <div class="phase-body"><div class="phase-inner"><div class="grid2">
+          <div>
+            <p class="mini-h">Tasks</p>
+            <ul class="tasklist">
+              <li>N10 assembles class · box · Grad-CAM · confidence · cited rec · approval → PDF</li>
+              <li>Wire DeepEval as a CI deployment gate across every layer (see §07)</li>
+              <li>Run the full test suite on the frozen test split; record in MLflow</li>
+              <li>Package everything in Docker for a fully offline 24 GB run</li>
+            </ul>
+          </div>
+          <div>
+            <p class="mini-h">Tooling</p>
+            <div class="chiprow"><span class="chip g">DeepEval</span><span class="chip g">MLflow</span><span class="chip">ReportLab</span><span class="chip">Docker</span></div>
+            <p class="mini-h" style="margin-top:18px">Exit criteria</p>
+            <div class="chiprow"><span class="chip">CI gates pass</span><span class="chip">offline demo boots</span></div>
+            <div class="deliver"><b>Deliverable</b>Final report generator, eval dashboard, and a one-command offline demo.</div>
+          </div>
+        </div></div></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 EVALS ============ -->
+<section id="evals">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">07 /</span><h2>Evaluation ecosystem</h2></div>
+    <p class="sec-lead">Reliability comes from measuring every layer independently <em>and</em> end-to-end. Development-time metrics (RAGAS, component tests) tell you what to fix; a CI gate (DeepEval) decides what is allowed to ship; Phoenix traces tell you why something broke in a run. Nothing merges unless its gate is green.</p>
+    <div class="divider"></div>
+    <div class="evalwrap"><div class="evalscroll">
+      <table class="eval">
+        <thead><tr><th>Layer</th><th>What we measure</th><th>Metric</th><th>Tool</th><th>CI gate</th></tr></thead>
+        <tbody>
+          <tr><td class="layer-c">Classification</td><td><b>Missed pneumonia</b> and overall discrimination</td><td class="metric">Recall · AUROC · F1</td><td>sklearn + MLflow</td><td class="gate">recall ≥ τ</td></tr>
+          <tr><td class="layer-c">Calibration</td><td>Are confidence scores honest?</td><td class="metric">ECE · reliability curve</td><td>temp-scaling</td><td class="gate">ECE ≤ τ</td></tr>
+          <tr><td class="layer-c">Localization</td><td>Do boxes land on the lesion?</td><td class="metric">IoU · mAP@0.5</td><td>detection eval</td><td class="gate">mAP ≥ τ</td></tr>
+          <tr><td class="layer-c">Explainability</td><td>Does Grad-CAM overlap ground truth?</td><td class="metric">CAM–box IoU</td><td>custom + Phoenix</td><td class="gate">alignment ≥ τ</td></tr>
+          <tr><td class="layer-c">Retrieval (RAG)</td><td>Right evidence, faithfully used?</td><td class="metric">context precision/recall · faithfulness</td><td>RAGAS</td><td class="gate">faithfulness ≥ τ</td></tr>
+          <tr><td class="layer-c">Reasoning</td><td>Are claims grounded &amp; hallucination-free?</td><td class="metric">groundedness · answer relevancy · G-Eval</td><td>DeepEval</td><td class="gate">no unsupported claim</td></tr>
+          <tr><td class="layer-c">Agent trace</td><td>Right tool, no loops, no runaway cost</td><td class="metric">tool-correctness · step count · tokens</td><td>Phoenix (OTel)</td><td class="gate">loop-free trace</td></tr>
+          <tr><td class="layer-c">End-to-end</td><td>Full pipeline on the frozen test set</td><td class="metric">report accuracy · HITL agreement</td><td>DeepEval suite</td><td class="gate">all gates green</td></tr>
+        </tbody>
+      </table>
+    </div></div>
+    <div class="callout">
+      <b>The eval philosophy</b>
+      Treat observability as a requirement, not a nice-to-have. Step-level traces — reasoning, tool call, tool result, decision — are the only way to understand what an agent actually did when it fails. Build failure-mode tests <em>early</em>: probe tool misuse, infinite loops, routing failures, and degraded performance under long context. Evaluation shifts you from output-tweaking to system design.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 REPOS ============ -->
+<section id="repos">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">08 /</span><h2>Open-source repos to build on</h2></div>
+    <p class="sec-lead">Vetted, actively-maintained, permissive-license building blocks — grouped by the layer they serve. Prefer these over writing orchestration, retrieval, or calibration from scratch.</p>
+    <div class="divider"></div>
+    <div class="repos">
+      <div class="repo"><div class="rt"><h4>langchain-ai/langgraph</h4><span class="cat">Orchestration</span></div><p>Stateful multi-agent graphs with checkpointing, interrupts, and time-travel debugging — the backbone of N5–N9.</p><div class="use">USE FOR · <b>supervisor graph + HITL interrupt</b></div></div>
+      <div class="repo"><div class="rt"><h4>crewAIInc/crewAI</h4><span class="cat">Orchestration</span></div><p>Role-based agent teams with the fastest prototyping ergonomics — a quick way to sketch the Dx/Evidence/Verifier/Report roles.</p><div class="use">USE FOR · <b>rapid role prototyping</b></div></div>
+      <div class="repo"><div class="rt"><h4>confident-ai/deepeval</h4><span class="cat">Evaluation</span></div><p>50+ metrics with native pytest integration — turns evaluation into a CI/CD deployment gate for agents and RAG.</p><div class="use">USE FOR · <b>the merge gate</b></div></div>
+      <div class="repo"><div class="rt"><h4>explodinggradients/ragas</h4><span class="cat">Evaluation</span></div><p>Reference-free RAG metrics (context precision/recall, faithfulness) plus synthetic test-set generation from your KB.</p><div class="use">USE FOR · <b>RAG index quality</b></div></div>
+      <div class="repo"><div class="rt"><h4>Arize-ai/phoenix</h4><span class="cat">Observability</span></div><p>OpenTelemetry-native, self-hostable tracing + LLM evals — full offline observability over every agent step.</p><div class="use">USE FOR · <b>step-level traces</b></div></div>
+      <div class="repo"><div class="rt"><h4>jacobgil/pytorch-grad-cam</h4><span class="cat">Explainability</span></div><p>Grad-CAM, Grad-CAM++, and many CAM variants for CNNs and ViTs — powers node N3.</p><div class="use">USE FOR · <b>heatmap generation</b></div></div>
+      <div class="repo"><div class="rt"><h4>ultralytics/ultralytics</h4><span class="cat">Detection</span></div><p>YOLOv11 training and inference in a few lines — fast, VRAM-friendly lesion localization.</p><div class="use">USE FOR · <b>bounding boxes (N2)</b></div></div>
+      <div class="repo"><div class="rt"><h4>Project-MONAI/MONAI</h4><span class="cat">Medical Vision</span></div><p>PyTorch-based medical imaging toolkit — transforms, networks, and metrics built for radiology.</p><div class="use">USE FOR · <b>preprocessing + backbones</b></div></div>
+      <div class="repo"><div class="rt"><h4>huggingface/timm</h4><span class="cat">Classification</span></div><p>The canonical library of pretrained ViT/ConvNeXt backbones for the 3-class classifier.</p><div class="use">USE FOR · <b>classifier (N2)</b></div></div>
+      <div class="repo"><div class="rt"><h4>facebookresearch/faiss</h4><span class="cat">Retrieval</span></div><p>High-performance local vector index for the guideline + literature store — no external service needed.</p><div class="use">USE FOR · <b>RAG index (N6)</b></div></div>
+      <div class="repo"><div class="rt"><h4>vllm-project/vllm</h4><span class="cat">Serving</span></div><p>High-throughput quantized LLM serving so a 14B reasoner fits alongside vision models under 24 GB.</p><div class="use">USE FOR · <b>local LLM serving</b></div></div>
+      <div class="repo"><div class="rt"><h4>Stanford-AIMI/CheXagent</h4><span class="cat">Bonus VLM</span></div><p>A chest-X-ray foundation vision-language model — an optional second-opinion agent for the bonus track.</p><div class="use">USE FOR · <b>VLM cross-check</b></div></div>
+    </div>
+    <div class="callout">
+      <b>Always verify before you pin</b>
+      Star counts, licenses, and API surfaces move fast. Confirm each repo's current license and latest release against its GitHub page before committing it to the offline build — and pin exact versions in your lockfile so the 24 GB demo is reproducible.
+    </div>
+  </div>
+</section>
+
+<!-- ============ 09 RELIABILITY ============ -->
+<section id="reliability">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">09 /</span><h2>Reliable, maintainable, monitored</h2></div>
+    <p class="sec-lead">Four engineering pillars that keep the system trustworthy over time — the difference between a demo that works once and a system that runs unattended.</p>
+    <div class="divider"></div>
+    <div class="rel">
+      <div class="pillar"><div class="pn">Pillar 01</div><h3>Reliability</h3><ul><li>Fixed tool catalog, strict I/O schemas</li><li>Bounded reflection — no infinite loops</li><li>Token &amp; step budget per run</li><li>Graceful degrade if a node fails</li></ul></div>
+      <div class="pillar"><div class="pn">Pillar 02</div><h3>Maintainability</h3><ul><li>One job per agent — easy to swap</li><li>DVC + MLflow reproducibility</li><li>Docker-pinned offline environment</li><li>Config-driven models &amp; thresholds</li></ul></div>
+      <div class="pillar"><div class="pn">Pillar 03</div><h3>Monitoring</h3><ul><li>Phoenix step-level OTel traces</li><li>Per-layer metric dashboards</li><li>Drift &amp; calibration watch</li><li>Cost &amp; latency per node</li></ul></div>
+      <div class="pillar"><div class="pn">Pillar 04</div><h3>Safety</h3><ul><li>Mandatory human gate (N9)</li><li>Every recommendation is cited</li><li>OWASP-LLM-aware guardrails</li><li>Recall-first operating point</li></ul></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<!-- ============ END PAGE: CONSOLE ============ -->
+
+<!-- ============ PAGE: PROJECT BRIEF ============ -->
+<main id="page-brief" class="page">
+  <header class="phero">
+    <div class="wrap">
+      <span class="tag"><span class="status-dot" style="animation:none"></span>Project brief · PS-05 · Autonomous Medical Imaging Diagnosis</span>
+      <h1>What we're<br><span class="hi">building</span>, and why</h1>
+      <p class="sub">A plain-language description of the whole project: the problem, the users, what goes in and comes out, what's in scope versus stretch, how success is measured, and the constraints that shape every decision. This is the page you send a new teammate or a judge to get oriented in five minutes.</p>
+    </div>
+  </header>
+
+  <section style="padding-top:20px">
+    <div class="wrap">
+      <div class="problem-band">
+        <h3>The problem</h3>
+        <p>Radiologists read enormous volumes of chest X-rays under time pressure, and pneumonia — especially subtle lung opacities — is easy to miss. A missed pneumonia (false negative) is the expensive failure. We're building an <b>agentic assistant</b> that reads a frontal chest X-ray with patient context, detects and localizes pneumonia, explains its reasoning visually, grounds every recommendation in trusted medical evidence, verifies itself, and then hands off to a clinician for the final call — all running fully offline on a single 24 GB GPU.</p>
+      </div>
+
+      <div class="sec-head"><span class="sec-num">A /</span><h2>Who it's for &amp; what it does</h2></div>
+      <div class="divider"></div>
+      <div class="brief-grid">
+        <div class="brief-card">
+          <div class="k">Primary user</div>
+          <h3>The radiologist</h3>
+          <p>The system never replaces the clinician — it prepares a decision. The radiologist sees a candidate diagnosis, a heatmap showing <em>where</em> the model looked, boxes on the suspect region, cited evidence, and an honest confidence score, then approves, revises, or rejects.</p>
+          <ul>
+            <li><b>Cuts read time</b> by pre-localizing and pre-drafting</li>
+            <li><b>Reduces misses</b> with a recall-first operating point</li>
+            <li><b>Stays in control</b> — the human gate is mandatory</li>
+          </ul>
+        </div>
+        <div class="brief-card">
+          <div class="k">Core capability</div>
+          <h3>What the agent produces</h3>
+          <p>For each study, an interoperable report bundle carrying the finding, the explanation, the evidence, and the sign-off — human-readable and machine-readable.</p>
+          <ul>
+            <li>Classification: <b>Normal / Lung Opacity / Other</b></li>
+            <li>Lesion <b>bounding box</b> + Grad-CAM heatmap</li>
+            <li>Calibrated <b>confidence score</b></li>
+            <li>Evidence-based recommendation with <b>citations</b></li>
+            <li>Human <b>approval status</b> + version history</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-head" style="margin-top:56px"><span class="sec-num">B /</span><h2>Inputs → system → outputs</h2></div>
+      <p class="sec-lead">The end-to-end contract at a glance: what the system consumes, what it does with it, and what it emits.</p>
+      <div class="io-flow">
+        <div class="io-col">
+          <div class="h">Inputs</div>
+          <ul>
+            <li>Frontal chest X-ray (DICOM/PNG)</li>
+            <li>Age · Sex · View Position</li>
+            <li>Optional: vitals, CBC, CRP, priors</li>
+            <li>Retrieval corpus (ATS/IDSA, literature)</li>
+          </ul>
+        </div>
+        <div class="io-arrow">→</div>
+        <div class="io-col">
+          <div class="h">System</div>
+          <ul>
+            <li>Perceive: classify + localize</li>
+            <li>Explain: Grad-CAM</li>
+            <li>Reason: multi-agent + RAG</li>
+            <li>Verify: evidence + calibration</li>
+            <li>Gate: human approval</li>
+          </ul>
+        </div>
+        <div class="io-arrow">→</div>
+        <div class="io-col">
+          <div class="h">Outputs</div>
+          <ul>
+            <li>Diagnosis + differential</li>
+            <li>Box + heatmap + confidence</li>
+            <li>Cited recommendation</li>
+            <li>Approved report (PDF/JSON/FHIR)</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-head" style="margin-top:56px"><span class="sec-num">C /</span><h2>Scope — required vs stretch</h2></div>
+      <p class="sec-lead">Ship the required core first as a working vertical slice. Stretch items are clearly separated so the team never confuses "nice to have" with "must pass evaluation."</p>
+      <div class="scope-cols">
+        <div class="scope core">
+          <h4>Required core<span class="t">the hackathon deliverable</span></h4>
+          <ul>
+            <li>3-class classification on RSNA (fixed 70/15/15 split)</li>
+            <li>Bounding-box localization (IoU / mAP)</li>
+            <li>Grad-CAM heatmap + alignment validation</li>
+            <li>Medical RAG over ATS/IDSA + literature (retrieval-only)</li>
+            <li>Multi-agent reasoning (Dx / Evidence / Verifier / Report)</li>
+            <li>Confidence calibration (ECE)</li>
+            <li>Human-in-the-loop approve/revise</li>
+            <li>Fully offline within 24 GB VRAM</li>
+          </ul>
+        </div>
+        <div class="scope ext">
+          <h4>Stretch / brownie<span class="t">only after core passes</span></h4>
+          <ul>
+            <li>Vision-language second opinion (CheXagent / MedGemma)</li>
+            <li>Medical knowledge graph grounding</li>
+            <li>Hybrid retrieval + cross-encoder rerank</li>
+            <li>Ensemble detection (weighted-box-fusion)</li>
+            <li>PACS/RIS/HL7/FHIR intake connectors</li>
+            <li>RBAC + immutable audit trail</li>
+            <li>TensorRT/ONNX inference optimization</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-head" style="margin-top:56px"><span class="sec-num">D /</span><h2>How we measure success</h2></div>
+      <p class="sec-lead">Every layer has an owning metric and a target. Nothing is "done" until its number is on the board.</p>
+      <div class="metric-strip">
+        <div class="mcard">
+          <div class="mh">Perception</div>
+          <div class="row"><b>Recall (pneumonia)</b><span class="v">maximize</span></div>
+          <div class="row"><b>AUROC · F1</b><span class="v">discrimination</span></div>
+          <div class="row"><b>mAP@0.5 · IoU</b><span class="v">localization</span></div>
+        </div>
+        <div class="mcard">
+          <div class="mh">Trust</div>
+          <div class="row"><b>ECE</b><span class="v">calibration</span></div>
+          <div class="row"><b>CAM–box IoU</b><span class="v">explainability</span></div>
+          <div class="row"><b>Faithfulness</b><span class="v">RAG grounding</span></div>
+        </div>
+        <div class="mcard">
+          <div class="mh">System</div>
+          <div class="row"><b>Tool-correctness</b><span class="v">agent trace</span></div>
+          <div class="row"><b>VRAM peak</b><span class="v">≤ 24 GB</span></div>
+          <div class="row"><b>HITL agreement</b><span class="v">end-to-end</span></div>
+        </div>
+      </div>
+
+      <div class="sec-head" style="margin-top:56px"><span class="sec-num">E /</span><h2>Constraints &amp; guardrails</h2></div>
+      <div class="divider"></div>
+      <div class="brief-grid">
+        <div class="brief-card">
+          <div class="k">Hard constraints</div>
+          <h3>Non-negotiable</h3>
+          <ul>
+            <li><b>Fully offline</b> — no cloud APIs or external inference</li>
+            <li><b>24 GB VRAM</b> — everything coexists quantized</li>
+            <li><b>Fixed RSNA split</b> — patientId-sorted, random_state 42</li>
+            <li><b>Guidelines are retrieval-only</b> — never in eval set</li>
+            <li><b>Human gate</b> before any final diagnosis</li>
+          </ul>
+        </div>
+        <div class="brief-card">
+          <div class="k">Safety framing</div>
+          <h3>Research, not a device</h3>
+          <p>This is a decision-support prototype for a hackathon, not a certified medical device. Any real clinical use needs regulatory validation, prospective evaluation, and qualified oversight.</p>
+          <ul>
+            <li>Recall-first: prefer a flagged uncertainty over a silent miss</li>
+            <li>Every recommendation is cited and traceable</li>
+            <li>Confidence is honest (calibrated), not decorative</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!-- ============ END PAGE: PROJECT BRIEF ============ -->
+
+<!-- ============ PAGE: ROADMAP ============ -->
+<main id="page-roadmap" class="page">
+  <header class="phero">
+    <div class="wrap">
+      <span class="tag"><span class="status-dot" style="animation:none"></span>Implementation roadmap · 10-person team · 5 vision + 5 agentic</span>
+      <h1>The build plan for<br>a team of <span class="hi">ten</span></h1>
+      <p class="sub">A parallel, contract-first plan. Two squads — <b>5 AI/ML/DL (Vision)</b> and <b>5 Agentic AI</b> — build their layers independently against fixed interfaces, test each layer in isolation, then integrate at defined checkpoints. Nobody is blocked waiting: the interface contracts let both squads mock the other side from day one.</p>
+    </div>
+  </header>
+
+  <!-- OPERATING PRINCIPLES -->
+  <section style="padding-top:20px">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">01 /</span><h2>How we work — the operating rules</h2></div>
+      <p class="sec-lead">Five rules that keep two squads and ten people moving in parallel without stepping on each other. Read these before touching code.</p>
+      <div class="rules">
+        <div class="rule"><h4>Contract-first, mock everything</h4><p>Every layer boundary has a frozen JSON schema (see §04). Build against the contract, not the other squad's code. Vision emits a stub bundle; agentic consumes a mock detector — both start on day one.</p></div>
+        <div class="rule"><h4>Test the layer before you connect it</h4><p>No layer merges to <code>main</code> until its own metric gate is green in CI. Vision layers gate on recall/mAP/IoU; agentic layers gate on tool-correctness, faithfulness, and loop-free traces.</p></div>
+        <div class="rule"><h4>Vertical slice first, then deepen</h4><p>Week 1 ends with a thin end-to-end path (dummy models, real graph) that runs from image to report. Everything after is replacing stubs with real components — the system is always runnable.</p></div>
+        <div class="rule"><h4>One owner per layer, one reviewer cross-squad</h4><p>Each layer has a directly-responsible individual. Every PR gets one same-squad review (correctness) and one cross-squad review (contract compliance).</p></div>
+        <div class="rule"><h4>Shared state is sacred</h4><p>The LangGraph state object is the single source of truth. Changes to its shape go through both squad leads. Everything reads/writes typed fields — no side channels.</p></div>
+        <div class="rule"><h4>Observability from hour one</h4><p>Phoenix tracing + MLflow logging are wired in the skeleton, not bolted on later. If a step isn't traced, it didn't happen. Failure-mode tests are written alongside features, not after.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEAM STRUCTURE -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">02 /</span><h2>The two squads &amp; who owns what</h2></div>
+      <p class="sec-lead">Ten people, two squads, clear ownership. Roles are layer-aligned so responsibility maps directly onto the architecture. A rotating <b>Integration Lead</b> (one per squad) owns the seams between them.</p>
+      <div class="team-split">
+        <div class="squad vision">
+          <div class="sh"><div class="badge">V</div><div><h3>Vision Squad · AI / ML / DL</h3><div class="cnt">5 people · perception, explainability, calibration, data</div></div></div>
+          <div class="members">
+            <div class="member"><span class="rid">V1</span><div class="mbody"><div class="role">Data &amp; MLOps Lead</div><div class="owns">Owns the frozen RSNA split, DICOM pipeline, DVC/MLflow, CI harness. <b>Layer: Input + infra</b></div></div></div>
+            <div class="member"><span class="rid">V2</span><div class="mbody"><div class="role">Classification Engineer</div><div class="owns">ViT/ConvNeXt 3-class model, recall-first threshold, augmentation. <b>Layer: N2 classify</b></div></div></div>
+            <div class="member"><span class="rid">V3</span><div class="mbody"><div class="role">Detection Engineer</div><div class="owns">YOLOv11 / RetinaNet boxes, weighted-box-fusion, IoU/mAP. <b>Layer: N2 detect</b></div></div></div>
+            <div class="member"><span class="rid">V4</span><div class="mbody"><div class="role">Explainability &amp; Calibration</div><div class="owns">Grad-CAM++, CAM–box alignment, ECE / temperature scaling. <b>Layer: N3 + calib</b></div></div></div>
+            <div class="member"><span class="rid">V5</span><div class="mbody"><div class="role">Preprocessing + Integration Lead</div><div class="owns">N1 preprocessing agent, serving (ONNX/TensorRT), owns the vision→agentic seam. <b>Layer: N1 + bridge</b></div></div></div>
+          </div>
+        </div>
+        <div class="squad agentic">
+          <div class="sh"><div class="badge">A</div><div><h3>Agentic Squad · Agentic AI</h3><div class="cnt">5 people · orchestration, RAG, verification, HITL, report</div></div></div>
+          <div class="members">
+            <div class="member"><span class="rid">A1</span><div class="mbody"><div class="role">Orchestration Lead</div><div class="owns">LangGraph supervisor, shared-state schema, routing, the reflection loop. <b>Layer: N5 core</b></div></div></div>
+            <div class="member"><span class="rid">A2</span><div class="mbody"><div class="role">RAG Engineer</div><div class="owns">FAISS index, hybrid retrieval, rerank, citations, RAGAS eval. <b>Layer: N6</b></div></div></div>
+            <div class="member"><span class="rid">A3</span><div class="mbody"><div class="role">Reasoning &amp; Prompts Engineer</div><div class="owns">Diagnosis + Evidence agents, prompt templates, structured output schemas. <b>Layer: N5 agents</b></div></div></div>
+            <div class="member"><span class="rid">A4</span><div class="mbody"><div class="role">Verification Engineer</div><div class="owns">Verifier agent, evidence consistency, contradiction detection, escalation. <b>Layer: N7</b></div></div></div>
+            <div class="member"><span class="rid">A5</span><div class="mbody"><div class="role">HITL + Report + Integration Lead</div><div class="owns">Streamlit dashboard, interrupt(), report generator, owns the agentic→vision seam. <b>Layer: N9 + N10 + bridge</b></div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout">
+        <b>Why this split works</b>
+        Ownership maps one-to-one onto the architecture layers, so there's never ambiguity about who fixes a failing gate. The two <em>Integration Leads</em> (V5 + A5) jointly own the interface contracts — they're the only people who can change a boundary schema, which keeps the seams stable while everyone else moves fast inside their layer.
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERFACE CONTRACTS -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">03 /</span><h2>The interface contracts</h2></div>
+      <p class="sec-lead">These frozen boundaries are what let both squads work in parallel. Each is a typed object written into the shared LangGraph state. Agree on these in week 1; change them only through both Integration Leads.</p>
+      <div class="ctable-wrap"><div class="ctable-scroll">
+        <table class="ctable">
+          <thead><tr><th>Boundary</th><th>Producer</th><th>Consumer</th><th>Contract (key fields)</th></tr></thead>
+          <tbody>
+            <tr><td><b>Study record</b></td><td class="own v">V1 · Input</td><td class="own v">V5 · N1</td><td class="io">image_tensor, age, sex, view_position, quality_ok</td></tr>
+            <tr><td><b>Perception bundle</b></td><td class="own v">V2+V3 · N2</td><td class="own a">A1 · N5</td><td class="io">class, class_conf, boxes[], box_scores[], features</td></tr>
+            <tr><td><b>Explanation</b></td><td class="own v">V4 · N3</td><td class="own a">A5 · N10</td><td class="io">heatmap_png, cam_box_iou</td></tr>
+            <tr><td><b>Calibrated confidence</b></td><td class="own v">V4 · calib</td><td class="own a">A4 · N7</td><td class="io">calibrated_conf, ece_ref</td></tr>
+            <tr><td><b>Metadata priors</b></td><td class="own a">A3 · N4</td><td class="own a">A1 · N5</td><td class="io">risk_priors{}</td></tr>
+            <tr><td><b>Candidate diagnosis</b></td><td class="own a">A3 · Dx</td><td class="own a">A2 · Evidence</td><td class="io">dx_label, differential[], rationale</td></tr>
+            <tr><td><b>Evidence bundle</b></td><td class="own a">A2 · N6</td><td class="own a">A4 · N7</td><td class="io">passages[], citations[], source_dates[]</td></tr>
+            <tr><td><b>Verification result</b></td><td class="own a">A4 · N7</td><td class="own a">A5 · N9</td><td class="io">verdict(pass/revise), consistency, flags[]</td></tr>
+            <tr><td><b>Approval</b></td><td class="own a">A5 · N9</td><td class="own a">A5 · N10</td><td class="io">status, reviewer_notes, edits[]</td></tr>
+          </tbody>
+        </table>
+      </div></div>
+      <div class="integration-note">◆ these nine objects are the entire contract surface between the two squads</div>
+    </div>
+  </section>
+
+  <!-- SPRINT TIMELINE -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">04 /</span><h2>Sprint-by-sprint plan</h2></div>
+      <p class="sec-lead">Six sprints. Each shows what <span style="color:#6aa8e0">Vision</span> and <span style="color:#e0a53e">Agentic</span> build in parallel, the integration checkpoint that joins them, and the gate that must pass to advance. Click any sprint to expand.</p>
+
+      <div class="sprints">
+
+        <div class="sprint open">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 0 · foundation</div><h3>Contracts, skeleton &amp; the empty end-to-end run</h3><div class="obj">Before any modeling: freeze the data, freeze the contracts, and get a stubbed pipeline running image→report so integration is never a surprise.</div></div><div class="r"><span class="gate">GATE · empty graph runs green</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V1: freeze RSNA <b>70/15/15</b> split (patientId, seed 42); DICOM→tensor pipeline; DVC + MLflow</li>
+                  <li>V1: green CI harness + Phoenix tracing wired into skeleton</li>
+                  <li>V5: N1 preprocessing stub returning correctly-shaped tensors</li>
+                  <li>V2/V3: <b>dummy detector</b> emitting a valid perception bundle (random boxes)</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A1: LangGraph skeleton with stub nodes N1–N10 + <b>shared-state schema</b></li>
+                  <li>A1+A5: define + freeze all <b>9 interface contracts</b> with V5</li>
+                  <li>A2: empty FAISS index scaffold; ingestion script shell</li>
+                  <li>A5: Streamlit shell that renders a mock report bundle</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span><b>Stubbed image→report run</b> passes through all 10 nodes end-to-end</div>
+              <div class="sf"><span class="h">Exit gate</span>Split hash pinned · contracts frozen · CI green</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 1 · perception + retrieval</div><h3>Real classifier, real boxes, real index</h3><div class="obj">Both squads replace their biggest stub with a working component. No integration risk yet — everyone builds against the frozen contract.</div></div><div class="r"><span class="gate">GATE · recall + mAP + RAGAS targets</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V2: fine-tune ViT/ConvNeXt 3-class classifier; <b>tune recall-first threshold</b></li>
+                  <li>V3: train YOLOv11 + RetinaNet; compare val mAP; wire box schema</li>
+                  <li>V5: full N1 pipeline (CLAHE, augment, quality gate); serving path</li>
+                  <li>V1: per-model metric logging + a nightly eval run in CI</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A2: chunk + embed ATS/IDSA + literature; build <b>FAISS index</b></li>
+                  <li>A2: retriever tool returning passages + source IDs; RAGAS harness</li>
+                  <li>A3: Diagnosis + Evidence agent prompts against <b>mock</b> perception bundle</li>
+                  <li>A1: real routing between N5 agents; structured output schemas (Pydantic)</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span>Real perception bundle swapped in for the agentic mock — first true cross-squad handoff</div>
+              <div class="sf"><span class="h">Exit gate</span>Recall ≥ τ · mAP@0.5 ≥ τ · RAG context-recall ≥ τ</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 2 · explain + reason</div><h3>Grad-CAM alignment &amp; the reasoning core</h3><div class="obj">Vision proves its explanations land on the lesion; agentic wires the full four-agent reasoning team over real signals.</div></div><div class="r"><span class="gate">GATE · CAM-IoU + grounded output</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V4: Grad-CAM++ over the classifier; overlay export for the report</li>
+                  <li>V4: <b>measure CAM–box IoU</b> (the explainability brownie point)</li>
+                  <li>V4: temperature scaling; <b>ECE</b> reported; expose calibrated_conf</li>
+                  <li>V2/V3: error analysis on false negatives; targeted re-training</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A1: serve Qwen2.5 14B 4-bit via vLLM/Ollama within budget</li>
+                  <li>A3: full Diagnosis→Evidence flow over <b>real</b> boxes + priors</li>
+                  <li>A4: first Verifier pass — evidence-answer consistency check</li>
+                  <li>A2: hybrid retrieval + cross-encoder rerank (stretch)</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span>Explanation + calibrated confidence flow into the reasoning bundle</div>
+              <div class="sf"><span class="h">Exit gate</span>CAM–box IoU logged · no unsupported claims in reasoning output</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 3 · verify + gate</div><h3>Reflection loop &amp; the human checkpoint</h3><div class="obj">Close the self-correction loop and stand up the clinician review. This is where the system becomes trustworthy, not just capable.</div></div><div class="r"><span class="gate">GATE · loop-free trace + HITL live</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V4: finalize calibration; reliability curves in the dashboard</li>
+                  <li>V1: package models as ONNX/TensorRT; measure <b>VRAM peak</b></li>
+                  <li>V5: harden N1 edge cases (lateral views, corrupt files)</li>
+                  <li>V2/V3: freeze checkpoints; register final models in MLflow</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A4: full Verifier + <b>reflection back-edge</b> (bounded retries) to N5</li>
+                  <li>A4: contradiction detection + escalation logic</li>
+                  <li>A5: <b>interrupt()</b> at N9; Streamlit review UI (heatmap, boxes, evidence, conf.)</li>
+                  <li>A5: approve/revise/reject routing back into the graph</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span>Full loop: reason → verify → (revise ↺) → human gate → resume</div>
+              <div class="sf"><span class="h">Exit gate</span>Loop-free / bounded trace in Phoenix · human gate blocks final · revise re-enters graph</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 4 · assemble + optimize</div><h3>Report generator, full eval &amp; the 24 GB budget</h3><div class="obj">Assemble the final artifact, run the complete evaluation harness on the frozen test set, and make the whole thing fit and run offline.</div></div><div class="r"><span class="gate">GATE · all layer gates green</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V1: run full perception eval on the <b>frozen test split</b>; log to MLflow</li>
+                  <li>V4: explainability + calibration validation report</li>
+                  <li>V1/V5: profile end-to-end VRAM; quantize to fit alongside the 14B reasoner</li>
+                  <li>V-all: write failure-mode tests (OOD, corrupt, adversarial image)</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A5: N10 report generator (PDF + JSON + FHIR) with all fields</li>
+                  <li>A4/A2: DeepEval suite as a <b>CI deployment gate</b> across every layer</li>
+                  <li>A1: agent-trace tests (tool-correctness, step count, no runaway cost)</li>
+                  <li>A-all: prompt-injection + RAG-security guardrails</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span>Complete system run on test split, report generated, every gate scored</div>
+              <div class="sf"><span class="h">Exit gate</span>All 8 metric layers green · peak VRAM ≤ 24 GB · report validates</div>
+            </div>
+          </div></div>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-head"><div class="l"><div class="wk">Sprint 5 · ship</div><h3>Package, demo &amp; dry-run</h3><div class="obj">Dockerize for a one-command offline boot, rehearse the demo, and lock the submission.</div></div><div class="r"><span class="gate">GATE · offline demo boots clean</span><div class="chev">›</div></div></div>
+          <div class="sprint-body"><div class="sprint-inner">
+            <div class="lane-work">
+              <div class="wlane v"><div class="wh"><span class="dot"></span>Vision squad</div>
+                <ul>
+                  <li>V1: Docker image with pinned deps + model weights baked in</li>
+                  <li>V5: cold-start test on a clean 24 GB machine, fully airgapped</li>
+                  <li>V-all: metric one-pager for the judges (recall, mAP, IoU, ECE, CAM-IoU)</li>
+                </ul>
+              </div>
+              <div class="wlane a"><div class="wh"><span class="dot"></span>Agentic squad</div>
+                <ul>
+                  <li>A5: end-to-end demo script + sample cases (normal, opacity, edge)</li>
+                  <li>A1/A5: trace + eval dashboard for the judges to inspect</li>
+                  <li>A-all: architecture walkthrough deck from the Console page</li>
+                </ul>
+              </div>
+            </div>
+            <div class="sprint-foot">
+              <div class="sf"><span class="h">Integration checkpoint</span>Full team dry-run: image in → approved report out, offline, timed</div>
+              <div class="sf"><span class="h">Exit gate</span>One-command boot · demo rehearsed · submission locked</div>
+            </div>
+          </div></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- RISK / DEPENDENCY -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">05 /</span><h2>What to watch — risks &amp; dependencies</h2></div>
+      <p class="sec-lead">The failure modes most likely to sink a 10-person build, and where the hard dependencies sit. Assign an owner to each before Sprint 1.</p>
+      <div class="dep-grid">
+        <div class="depcard"><div class="dn">Risk 01</div><h4>VRAM contention</h4><ol><li>14B reasoner + ViT + detector + FAISS must coexist in 24 GB</li><li>Owner: V1 — profile early, quantize aggressively</li><li>Fallback: drop to Qwen 7B / Llama 8B reasoner</li></ol></div>
+        <div class="depcard"><div class="dn">Risk 02</div><h4>Contract drift</h4><ol><li>A boundary schema change silently breaks the other squad</li><li>Owner: V5 + A5 — changes only via both leads</li><li>Guard: contract tests in CI on every PR</li></ol></div>
+        <div class="depcard"><div class="dn">Risk 03</div><h4>Reflection loops</h4><ol><li>Verifier↔Diagnosis can loop and burn tokens/time</li><li>Owner: A4 — hard retry cap + step budget</li><li>Guard: Phoenix loop-detection test</li></ol></div>
+        <div class="depcard"><div class="dn">Dep 01</div><h4>Frozen split first</h4><ol><li>Nothing trains until the split is pinned (V1, Sprint 0)</li><li>Blocks: all of Vision squad</li></ol></div>
+        <div class="depcard"><div class="dn">Dep 02</div><h4>Contracts before parallel work</h4><ol><li>The 9 interface objects gate parallel development</li><li>Blocks: cross-squad handoffs from Sprint 1</li></ol></div>
+        <div class="depcard"><div class="dn">Dep 03</div><h4>Calibration before verification</h4><ol><li>N7 needs calibrated confidence from V4 to escalate correctly</li><li>Sequencing: V4 calib lands Sprint 2, A4 verify consumes Sprint 3</li></ol></div>
+      </div>
+      <div class="callout">
+        <b>The one thing that must not slip</b>
+        Sprint 0's contract freeze. Everything parallel depends on it. If the 9 interface objects aren't agreed and mocked by the end of week 1, the two squads start colliding and the 10-person parallelism collapses into serial waiting. Protect that checkpoint above all others.
+      </div>
+    </div>
+  </section>
+</main>
+<!-- ============ END PAGE: ROADMAP ============ -->
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <span class="brand" style="font-size:14px"><span class="status-dot" style="animation:none"></span>PS<b>·05</b> / IMAGING-DX-AGENT · BUILD CONSOLE</span>
+        <p class="fnote">A working blueprint for an agentic chest-X-ray diagnosis system on the RSNA benchmark. <b>Perception is deterministic, reasoning is grounded, oversight is mandatory.</b> Build vertical slices, gate every layer, keep it all offline within the VRAM budget.</p>
+        <span class="gpubadge"><span class="d"></span>TARGET · NVIDIA 24 GB VRAM · fully local · fully offline</span>
+      </div>
+      <p class="disc">Reference architecture for a hackathon build, not a medical device. Any real clinical use requires regulatory validation, prospective evaluation, and qualified oversight. The RSNA split is the fixed evaluation benchmark; guidelines &amp; literature are retrieval-only.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+document.querySelectorAll('.phase-head, .ld-head, .sprint-head').forEach(function(h){
+  h.addEventListener('click',function(){h.parentElement.classList.toggle('open');});
+  h.setAttribute('tabindex','0');h.setAttribute('role','button');
+  h.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();h.parentElement.classList.toggle('open');}});
+});
+/* page switching */
+(function(){
+  var tabs=document.querySelectorAll('.pagetab');
+  var pages={console:document.getElementById('page-console'),brief:document.getElementById('page-brief'),roadmap:document.getElementById('page-roadmap')};
+  function show(name){
+    Object.keys(pages).forEach(function(k){pages[k].classList.toggle('active',k===name);});
+    tabs.forEach(function(t){t.classList.toggle('active',t.dataset.page===name);});
+    document.body.setAttribute('data-page',name);
+    window.scrollTo({top:0,behavior:'auto'});
+  }
+  tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.page);});});
+})();
+document.querySelectorAll('.topnav a, .hero-cta a').forEach(function(a){
+  a.addEventListener('click',function(e){
+    var id=a.getAttribute('href'); if(id&&id.startsWith('#')){
+      var t=document.querySelector(id); if(t){e.preventDefault();window.scrollTo({top:t.offsetTop-64,behavior:'smooth'});}
+    }
+  });
+});
+</script>
+</body>
+</html>

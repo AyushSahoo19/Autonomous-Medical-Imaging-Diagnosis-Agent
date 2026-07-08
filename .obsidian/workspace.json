@@ -1,0 +1,215 @@
+{
+  "main": {
+    "id": "4880a3c45f45d1a6",
+    "type": "split",
+    "children": [
+      {
+        "id": "b9406cedf8054b6f",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "76b4c241863cba42",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Hackathon_Problem_Statement.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Hackathon_Problem_Statement"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "fbd03d91f46495b3",
+    "type": "split",
+    "children": [
+      {
+        "id": "6c24d46c6da4e3b4",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "b30db5a69a0fa1d8",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "2d6f04cec6500f93",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "1247bfc0ec7543e5",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "af715982a86cb105",
+    "type": "split",
+    "children": [
+      {
+        "id": "f08b9354c07643bb",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "ae3b155fda61a202",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "Hackathon_Problem_Statement.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks for Hackathon_Problem_Statement"
+            }
+          },
+          {
+            "id": "ff7f17f183db8071",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "Hackathon_Problem_Statement.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links from Hackathon_Problem_Statement"
+            }
+          },
+          {
+            "id": "59bcd39b1791d72a",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "94be50d2901b7f6d",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "634d02919845c2c8",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "Hackathon_Problem_Statement.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline of Hackathon_Problem_Statement"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "76b4c241863cba42",
+  "lastOpenFiles": [
+    "fix_tabs.py",
+    "console-app/dist/index.html",
+    "console-app/dist/assets/index-CYWYqvyM.js",
+    "console-app/dist/assets/index-BB0mZpEY.css",
+    "console-app/dist/assets",
+    "console-app/dist/icons.svg",
+    "console-app/dist/favicon.svg",
+    "console-app/dist",
+    "console-app/src/ConsolePage.jsx",
+    "convert_html_to_jsx.py",
+    "console-app/package-lock.json",
+    "console-app/node_modules/react-dom/README.md",
+    "console-app/node_modules/react-dom/package.json",
+    "console-app/node_modules/react-dom/test-utils.js",
+    "console-app/node_modules/vite/LICENSE.md",
+    "console-app/node_modules/@vitejs/plugin-react/README.md",
+    "console-app/node_modules/@oxlint/binding-win32-x64-msvc/README.md",
+    "console-app/src/assets/react.svg",
+    "console-app/src/assets/vite.svg",
+    "console-app/src/assets/hero.png",
+    "console-app/public/icons.svg",
+    "console-app/public/favicon.svg",
+    "console-app/README.md",
+    "INITIAL_PLAN.md",
+    "Hackathon_Problem_Statement.md",
+    "Welcome.md"
+  ]
+}
