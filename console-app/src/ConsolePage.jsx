@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ProgressPage from './ProgressPage';
 
 export default function ConsolePage() {
   const [activePage, setActivePage] = useState('console');
@@ -18,6 +19,7 @@ export default function ConsolePage() {
       <button className={`pagetab ${activePage === 'console' ? 'active' : ''}`} onClick={() => setActivePage('console')}>Console</button>
       <button className={`pagetab ${activePage === 'brief' ? 'active' : ''}`} onClick={() => setActivePage('brief')}>Project Brief</button>
       <button className={`pagetab ${activePage === 'roadmap' ? 'active' : ''}`} onClick={() => setActivePage('roadmap')}>Roadmap</button>
+      <button className={`pagetab ${activePage === 'progress' ? 'active' : ''}`} onClick={() => setActivePage('progress')}>Progress & Plan</button>
     </div>
     <nav className="topnav">
       <a href="#approach">Approach</a>
@@ -1208,6 +1210,8 @@ export default function ConsolePage() {
 </main>
 
 
+
+<ProgressPage active={activePage === 'progress'} />
 
 <footer>
   <div className="wrap">

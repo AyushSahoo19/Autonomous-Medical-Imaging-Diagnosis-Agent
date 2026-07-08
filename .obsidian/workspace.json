@@ -185,6 +185,7 @@
   },
   "active": "76b4c241863cba42",
   "lastOpenFiles": [
+    "LICENSE",
     "fix_tabs.py",
     "console-app/dist/index.html",
     "console-app/dist/assets/index-CYWYqvyM.js",
@@ -198,7 +199,6 @@
     "console-app/package-lock.json",
     "console-app/node_modules/react-dom/README.md",
     "console-app/node_modules/react-dom/package.json",
-    "console-app/node_modules/react-dom/test-utils.js",
     "console-app/node_modules/vite/LICENSE.md",
     "console-app/node_modules/@vitejs/plugin-react/README.md",
     "console-app/node_modules/@oxlint/binding-win32-x64-msvc/README.md",
